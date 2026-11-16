@@ -1,5 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { loadState } from '@nextcloud/initial-state'
 import { createApp } from 'vue'
+import GuestJoin from './GuestJoin.vue'
 import PreJoin from './PreJoin.vue'
 
-createApp(PreJoin).mount('#quickmeet-prejoin')
+const state = loadState<{
+	token: string | null
+	userDisplayName: string | null
+	meeting: { title: string, organizer: string | null, start: number | null, end: number | null } | null
+	instanceName: string
+}>('talk_assistant', 'prejoin')
+
+// Guests get the guided path; signed-in users keep the quick, single Meet-style screen.
+if (state.userDisplayName) {
+	createApp(PreJoin).mount('#talk_assistant-prejoin')
+} else {
+	createApp(GuestJoin, { token: state.token, meeting: state.meeting, instanceName: state.instanceName }).mount('#talk_assistant-prejoin')
+}

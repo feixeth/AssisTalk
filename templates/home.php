@@ -1,1 +1,1 @@
-<div id="quickmeet-home"></div>
+<div id="talk_assistant-home"></div>

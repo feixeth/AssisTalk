@@ -2,3 +2,5 @@
 /js/
 /vendor/
 /css/
+/build/
+.DS_Store

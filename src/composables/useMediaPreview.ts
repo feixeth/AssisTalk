@@ -5,10 +5,12 @@ import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
  * insecure: no secure context (WebRTC impossible)
  * asking: waiting for the browser prompt
  * dismissed: prompt closed without a choice, asking again re-prompts
- * blocked: denied, only the browser settings can undo it
+ * blocked: denied for this site, only the browser settings can undo it
+ * system: the site is allowed but the operating system blocks the browser (macOS / Windows privacy settings)
+ * busy: the device is used by another application (or broken)
  * granted / nodevice
  */
-export type MediaState = 'insecure' | 'asking' | 'dismissed' | 'blocked' | 'granted' | 'nodevice'
+export type MediaState = 'insecure' | 'asking' | 'dismissed' | 'blocked' | 'system' | 'busy' | 'granted' | 'nodevice'
 
 async function permissionState(name: 'camera' | 'microphone'): Promise<PermissionState | null> {
 	try {
@@ -135,9 +137,13 @@ export function useMediaPreview(initial: { audioInputId?: string | null, videoIn
 				}
 				if (name === 'NotAllowedError') {
 					const perms = await Promise.all([permissionState('camera'), permissionState('microphone')])
-					state.value = perms.includes('prompt') ? 'dismissed' : 'blocked'
+					state.value = perms.includes('prompt')
+						? 'dismissed'
+						: perms.every((p) => p === 'granted') ? 'system' : 'blocked'
+				} else if (name === 'NotReadableError' || name === 'AbortError') {
+					state.value = 'busy'
 				} else {
-					state.value = 'blocked' // NotReadableError etc.: device busy or OS-level block
+					state.value = 'blocked'
 				}
 				return
 			}
@@ -172,7 +178,14 @@ export function useMediaPreview(initial: { audioInputId?: string | null, videoIn
 		window.removeEventListener('keydown', resumeMeter)
 	})
 
+	/** true when the browser already remembers an "Allow" for both devices (no prompt will show) */
+	async function alreadyAllowed(): Promise<boolean> {
+		const perms = await Promise.all([permissionState('camera'), permissionState('microphone')])
+		return perms.every((p) => p === 'granted')
+	}
+
 	return {
+		alreadyAllowed,
 		state, stream, hasAudio, hasVideo,
 		devices, audioInputId, videoInputId, audioOutputId, canPickSpeaker, level,
 		request, stop, setEnabled, selectDevice,

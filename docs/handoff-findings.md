@@ -42,7 +42,7 @@ Things that surprised me:
 - Talk also has an `objectType: "instant_meeting"` (used by its dashboard "start meeting now", retention `retention_instant_meetings`, default **1 day**). It **can't be reached through `IBroker`**. Not needed, just for awareness.
 - There's **no broker method to look up a room by token** (§5.2 option 1 doesn't exist).
 - **A guest who hasn't joined gets a stripped room from `GET /room/{token}`:** `name: ""`, `displayName: ""`, `objectType: ""`, `hasCall: false` even while a call is running. Unknown token → 404. Consequences:
-  - The pre-join page **must take the meeting name from our `quickmeet_meetings` table** (§5.2 option 2). Talk's API can't provide it to guests.
+  - The pre-join page **must take the meeting name from our `talk_assistant_meetings` table** (§5.2 option 2). Talk's API can't provide it to guests.
   - **§5.3 "a call is in progress" can't be done for guests** without joining first. Drop it, or do it server-side later if Talk gets an API for it.
 
 ## Client: Talk's browser storage (same in Talk 22–25 per source)
@@ -68,8 +68,8 @@ The guest nickname comes from `@nextcloud/auth` 2.6.0: **`nextcloud_per_cHVibGlj
 
 ## Camera workaround (added after Phase 0)
 
-The pre-join page stores a one-shot `quickmeet.startVideo = <token>` flag when the camera is on.
-`TalkPageListener` loads `quickmeet-talk.mjs` on every Talk page (`BeforeTemplateRenderedEvent`, app `spreed`).
+The pre-join page stores a one-shot `talk_assistant.startVideo = <token>` flag when the camera is on.
+`TalkPageListener` loads `talk_assistant-talk.mjs` on every Talk page (`BeforeTemplateRenderedEvent`, app `spreed`).
 The script is a no-op unless the flag matches the `/call/{token}` being opened. If it matches, it waits until
 `.local-video-control-wrapper > button` exists without `no-video-available`, then dispatches a `v` keydown.
 That's Talk's own camera hotkey (`useHotKey('v', toggleVideo)` in `LocalVideoControlButton.vue`).
@@ -79,7 +79,7 @@ That's Talk's own camera hotkey (`useHotKey('v', toggleVideo)` in `LocalVideoCon
 
 ## Why Plan B is dropped
 
-Calling `POST /room/{token}/participants/active` and `POST /guest/{token}/name` from QuickMeet did set the name, but
+Calling `POST /room/{token}/participants/active` and `POST /guest/{token}/name` from the app did set the name, but
 Talk's page then created a **second guest attendee** (different `attendeeId`), so the guest showed up twice in the
 participant list until the stale session expired. The real attendee got its name from the stored
 nickname anyway (step 3). Plan B adds nothing and does harm. No `409` was seen, because the pre-join session was never in the call.
@@ -97,7 +97,7 @@ Read from `/ocs/v2.php/cloud/capabilities` → `spreed.version`.
 ## Side effect to accept or mitigate
 
 `showMediaSettings` is **one browser-wide flag**, not per room. Setting it to `false` also skips the device check for
-every other Talk call in that browser, including a logged-in user's normal Talk calls. QuickMeet can't restore it after
+every other Talk call in that browser, including a logged-in user's normal Talk calls. the app can't restore it after
 the redirect. Options: accept it and document it; only set it for guests; or restore it later through the Phase 3 injection.
 
 ## Not tested

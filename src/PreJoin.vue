@@ -20,7 +20,7 @@ import IconVideoOff from 'vue-material-design-icons/VideoOff.vue'
 import { useMediaPreview } from './composables/useMediaPreview.ts'
 import { handoff, roomExists } from './talkHandoff.ts'
 
-const { token, userDisplayName } = loadState<{ token: string | null, userDisplayName: string | null }>('quickmeet', 'prejoin')
+const { token, userDisplayName } = loadState<{ token: string | null, userDisplayName: string | null }>('talk_assistant', 'prejoin')
 const isGuest = !userDisplayName
 
 function load(key: string): string | null {
@@ -39,21 +39,21 @@ function save(key: string, value: string) {
 }
 
 const room = ref<'checking' | 'ready' | 'notfound' | 'joining'>('checking')
-const name = ref(load('quickmeet.guestName') ?? '')
-const micOn = ref(load('quickmeet.micEnabled') !== 'false')
-const camOn = ref(load('quickmeet.camEnabled') !== 'false')
+const name = ref(load('talk_assistant.guestName') ?? '')
+const micOn = ref(load('talk_assistant.micEnabled') !== 'false')
+const camOn = ref(load('talk_assistant.camEnabled') !== 'false')
 const canJoin = computed(() => room.value === 'ready' && (!isGuest || name.value.trim() !== ''))
 
 const media = useMediaPreview({
-	audioInputId: load('quickmeet.audioInputId'),
-	videoInputId: load('quickmeet.videoInputId'),
+	audioInputId: load('talk_assistant.audioInputId'),
+	videoInputId: load('talk_assistant.videoInputId'),
 })
 const audioOutputId = media.audioOutputId
-audioOutputId.value = load('quickmeet.audioOutputId')
+audioOutputId.value = load('talk_assistant.audioOutputId')
 const deviceGroups = computed(() => [
-	{ kind: 'videoinput' as const, label: t('quickmeet', 'Camera'), selected: media.videoInputId.value },
-	{ kind: 'audioinput' as const, label: t('quickmeet', 'Microphone'), selected: media.audioInputId.value },
-	...(media.canPickSpeaker ? [{ kind: 'audiooutput' as const, label: t('quickmeet', 'Speaker'), selected: audioOutputId.value }] : []),
+	{ kind: 'videoinput' as const, label: t('talk_assistant', 'Camera'), selected: media.videoInputId.value },
+	{ kind: 'audioinput' as const, label: t('talk_assistant', 'Microphone'), selected: media.audioInputId.value },
+	...(media.canPickSpeaker ? [{ kind: 'audiooutput' as const, label: t('talk_assistant', 'Speaker'), selected: audioOutputId.value }] : []),
 ].map((group) => ({
 	...group,
 	devices: media.devices.value.filter((d) => d.kind === group.kind && d.deviceId),
@@ -68,8 +68,8 @@ const controls = computed(() => {
 			available: media.hasAudio.value,
 			icon: IconMicrophone,
 			iconOff: IconMicrophoneOff,
-			label: !granted.value ? t('quickmeet', 'Allow microphone') : micOn.value ? t('quickmeet', 'Turn off microphone') : t('quickmeet', 'Turn on microphone'),
-			menuLabel: t('quickmeet', 'Audio settings'),
+			label: !granted.value ? t('talk_assistant', 'Allow microphone') : micOn.value ? t('talk_assistant', 'Turn off microphone') : t('talk_assistant', 'Turn on microphone'),
+			menuLabel: t('talk_assistant', 'Audio settings'),
 			groups: groups(['audioinput', 'audiooutput']),
 		},
 		{
@@ -78,14 +78,14 @@ const controls = computed(() => {
 			available: media.hasVideo.value,
 			icon: IconVideo,
 			iconOff: IconVideoOff,
-			label: !granted.value ? t('quickmeet', 'Allow camera') : camOn.value ? t('quickmeet', 'Turn off camera') : t('quickmeet', 'Turn on camera'),
-			menuLabel: t('quickmeet', 'Video settings'),
+			label: !granted.value ? t('talk_assistant', 'Allow camera') : camOn.value ? t('talk_assistant', 'Turn off camera') : t('talk_assistant', 'Turn on camera'),
+			menuLabel: t('talk_assistant', 'Video settings'),
 			groups: groups(['videoinput']),
 		},
 	]
 })
 function deviceLabel(device: MediaDeviceInfo, index: number) {
-	return device.label || t('quickmeet', 'Device {n}', { n: index + 1 })
+	return device.label || t('talk_assistant', 'Device {n}', { n: index + 1 })
 }
 function findDevice(kind: MediaDeviceKind, id: string | null) {
 	return media.devices.value.find((d) => d.kind === kind && d.deviceId === id)
@@ -134,11 +134,11 @@ async function join() {
 		return
 	}
 	room.value = 'joining'
-	save('quickmeet.micEnabled', String(micOn.value))
-	save('quickmeet.camEnabled', String(camOn.value))
+	save('talk_assistant.micEnabled', String(micOn.value))
+	save('talk_assistant.camEnabled', String(camOn.value))
 	for (const [key, id] of [['audioInputId', media.audioInputId.value], ['videoInputId', media.videoInputId.value], ['audioOutputId', audioOutputId.value]] as const) {
 		if (id) {
-			save('quickmeet.' + key, id)
+			save('talk_assistant.' + key, id)
 		}
 	}
 	const devices = granted.value
@@ -149,7 +149,7 @@ async function join() {
 			}
 		: {}
 	if (isGuest) {
-		save('quickmeet.guestName', name.value.trim())
+		save('talk_assistant.guestName', name.value.trim())
 	}
 	// Read the stream state before stopping it: stop() clears the stream.
 	const joinMicOn = micOn.value && (!granted.value || media.hasAudio.value)
@@ -171,19 +171,19 @@ async function join() {
 		</div>
 
 		<div v-else-if="room === 'notfound'" class="prejoin__center">
-			<h1>{{ t('quickmeet', 'This meeting has ended or the link is wrong') }}</h1>
-			<NcButton v-if="!isGuest" :href="generateUrl('/apps/quickmeet/')">
-				{{ t('quickmeet', 'Back to home') }}
+			<h1>{{ t('talk_assistant', 'This meeting has ended or the link is wrong') }}</h1>
+			<NcButton v-if="!isGuest" :href="generateUrl('/apps/talk_assistant/')">
+				{{ t('talk_assistant', 'Back to home') }}
 			</NcButton>
 		</div>
 
 		<div v-else-if="media.state.value === 'insecure'" class="prejoin__center">
-			<h1>{{ t('quickmeet', 'Video calls need a secure connection') }}</h1>
-			<p>{{ t('quickmeet', 'Open this link with https:// to join.') }}</p>
+			<h1>{{ t('talk_assistant', 'Video calls need a secure connection') }}</h1>
+			<p>{{ t('talk_assistant', 'Open this link with https:// to join.') }}</p>
 		</div>
 
 		<div v-else class="prejoin__layout">
-			<section class="tile" :aria-label="t('quickmeet', 'Camera preview')">
+			<section class="tile" :aria-label="t('talk_assistant', 'Camera preview')">
 				<video v-show="showVideo"
 					ref="video"
 					class="tile__video"
@@ -194,43 +194,43 @@ async function join() {
 				<div v-if="!showVideo" class="tile__message">
 					<template v-if="media.state.value === 'asking'">
 						<p class="tile__title">
-							{{ t('quickmeet', 'Allow access to your camera and microphone') }}
+							{{ t('talk_assistant', 'Allow access to your camera and microphone') }}
 						</p>
-						<p>{{ t('quickmeet', 'Click "Allow" in your browser\'s prompt so others can see and hear you.') }}</p>
+						<p>{{ t('talk_assistant', 'Click "Allow" in your browser\'s prompt so others can see and hear you.') }}</p>
 					</template>
 					<template v-else-if="media.state.value === 'dismissed'">
 						<p class="tile__title">
-							{{ t('quickmeet', 'Do you want people to see and hear you in the meeting?') }}
+							{{ t('talk_assistant', 'Do you want people to see and hear you in the meeting?') }}
 						</p>
 						<NcButton variant="primary" @click="media.request()">
-							{{ t('quickmeet', 'Allow microphone and camera') }}
+							{{ t('talk_assistant', 'Allow microphone and camera') }}
 						</NcButton>
 					</template>
 					<template v-else-if="media.state.value === 'blocked'">
 						<p class="tile__title">
-							{{ t('quickmeet', 'Your browser is blocking your camera and microphone') }}
+							{{ t('talk_assistant', 'Your browser is blocking your camera and microphone') }}
 						</p>
 						<details class="tile__help">
-							<summary>{{ t('quickmeet', 'How to allow them') }}</summary>
+							<summary>{{ t('talk_assistant', 'How to allow them') }}</summary>
 							<ul>
-								<li>{{ t('quickmeet', 'Chrome, Edge: click the camera icon or the site settings icon in the address bar, then allow camera and microphone.') }}</li>
-								<li>{{ t('quickmeet', 'Firefox: click the permissions icon left of the address, then remove the block.') }}</li>
-								<li>{{ t('quickmeet', 'Safari: Safari menu, Settings for this website, then allow camera and microphone.') }}</li>
+								<li>{{ t('talk_assistant', 'Chrome, Edge: click the camera icon or the site settings icon in the address bar, then allow camera and microphone.') }}</li>
+								<li>{{ t('talk_assistant', 'Firefox: click the permissions icon left of the address, then remove the block.') }}</li>
+								<li>{{ t('talk_assistant', 'Safari: Safari menu, Settings for this website, then allow camera and microphone.') }}</li>
 							</ul>
 						</details>
 						<NcButton @click="media.request()">
-							{{ t('quickmeet', 'Try again') }}
+							{{ t('talk_assistant', 'Try again') }}
 						</NcButton>
 						<p class="tile__hint">
-							{{ t('quickmeet', 'You can still join with your camera and microphone off.') }}
+							{{ t('talk_assistant', 'You can still join with your camera and microphone off.') }}
 						</p>
 					</template>
 					<template v-else-if="media.state.value === 'nodevice'">
 						<p class="tile__title">
-							{{ t('quickmeet', 'No camera or microphone found') }}
+							{{ t('talk_assistant', 'No camera or microphone found') }}
 						</p>
 						<NcButton @click="media.request()">
-							{{ t('quickmeet', 'Try again') }}
+							{{ t('talk_assistant', 'Try again') }}
 						</NcButton>
 					</template>
 					<div v-else class="tile__avatar" aria-hidden="true">
@@ -268,7 +268,7 @@ async function join() {
 								<NcActionCaption :name="group.label" />
 								<NcActionRadio v-for="(device, index) in group.devices"
 									:key="device.deviceId"
-									:name="'quickmeet-' + group.kind"
+									:name="'talk_assistant-' + group.kind"
 									:value="device.deviceId"
 									:modelValue="group.selected ?? group.devices[0].deviceId"
 									@update:modelValue="media.selectDevice(group.kind, String($event))">
@@ -281,23 +281,23 @@ async function join() {
 			</section>
 
 			<form class="panel" @submit.prevent="join">
-				<h1>{{ isGuest ? t('quickmeet', 'What\'s your name?') : t('quickmeet', 'Ready to join?') }}</h1>
+				<h1>{{ isGuest ? t('talk_assistant', 'What\'s your name?') : t('talk_assistant', 'Ready to join?') }}</h1>
 				<NcTextField v-if="isGuest"
 					v-model="name"
-					:label="t('quickmeet', 'Your name')"
+					:label="t('talk_assistant', 'Your name')"
 					autocomplete="name"
 					maxlength="64"
 					required
 					autofocus />
 				<p v-else>
-					{{ t('quickmeet', 'Joining as {name}', { name: userDisplayName }) }}
+					{{ t('talk_assistant', 'Joining as {name}', { name: userDisplayName }) }}
 				</p>
 				<NcButton type="submit"
 					variant="primary"
 					size="large"
 					wide
 					:disabled="!canJoin">
-					{{ t('quickmeet', 'Join now') }}
+					{{ t('talk_assistant', 'Join now') }}
 				</NcButton>
 			</form>
 		</div>

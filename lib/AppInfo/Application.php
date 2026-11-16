@@ -4,17 +4,19 @@ declare(strict_types=1);
 
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-namespace OCA\QuickMeet\AppInfo;
+namespace OCA\TalkAssistant\AppInfo;
 
 use OCP\AppFramework\App;
 use OCP\AppFramework\Bootstrap\IBootContext;
 use OCP\AppFramework\Bootstrap\IBootstrap;
 use OCP\AppFramework\Bootstrap\IRegistrationContext;
 use OCP\AppFramework\Http\Events\BeforeTemplateRenderedEvent;
-use OCA\QuickMeet\Listener\TalkPageListener;
+use OCA\TalkAssistant\Listener\CleanupListener;
+use OCA\TalkAssistant\Listener\TalkPageListener;
+use OCP\User\Events\UserDeletedEvent;
 
 class Application extends App implements IBootstrap {
-	public const APP_ID = 'quickmeet';
+	public const APP_ID = 'talk_assistant';
 
 	public function __construct() {
 		parent::__construct(self::APP_ID);
@@ -22,6 +24,8 @@ class Application extends App implements IBootstrap {
 
 	public function register(IRegistrationContext $context): void {
 		$context->registerEventListener(BeforeTemplateRenderedEvent::class, TalkPageListener::class);
+		$context->registerEventListener(UserDeletedEvent::class, CleanupListener::class);
+		$context->registerEventListener(CleanupListener::TALK_ROOM_DELETED, CleanupListener::class);
 	}
 
 	public function boot(IBootContext $context): void {

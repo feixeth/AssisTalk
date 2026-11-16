@@ -1,1 +1,1 @@
-<div id="quickmeet-prejoin"></div>
+<div id="talk_assistant-prejoin"></div>

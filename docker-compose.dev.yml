@@ -1,0 +1,13 @@
+# Dev only: Nextcloud + Talk with SQLite. NC_VERSION=32 docker compose ... for an older Talk.
+services:
+  nextcloud:
+    image: nextcloud:${NC_VERSION:-35}-apache
+    ports:
+      - "${NC_PORT:-8090}:80"
+    environment:
+      SQLITE_DATABASE: nextcloud
+      NEXTCLOUD_ADMIN_USER: admin
+      NEXTCLOUD_ADMIN_PASSWORD: admin-dev-42
+      NEXTCLOUD_TRUSTED_DOMAINS: localhost
+    volumes:
+      - ./:/var/www/html/custom_apps/talk_assistant

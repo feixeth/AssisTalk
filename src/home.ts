@@ -2,4 +2,4 @@
 import { createApp } from 'vue'
 import Home from './Home.vue'
 
-createApp(Home).mount('#quickmeet-home')
+createApp(Home).mount('#talk_assistant-home')
