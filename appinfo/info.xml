@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<!--
+  - SPDX-License-Identifier: AGPL-3.0-or-later
+-->
+<info xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:noNamespaceSchemaLocation="https://apps.nextcloud.com/schema/apps/info.xsd">
+	<id>quickmeet</id>
+	<name>QuickMeet</name>
+	<summary>One-click video meetings on top of Nextcloud Talk</summary>
+	<description>Create a meeting in one click, share one link, join from one clean screen. Calls run in Nextcloud Talk.</description>
+	<version>0.1.0</version>
+	<licence>agpl</licence>
+	<author>QuickMeet contributors</author>
+	<namespace>QuickMeet</namespace>
+	<category>multimedia</category>
+	<category>social</category>
+	<bugs>https://example.invalid/quickmeet/issues</bugs>
+	<dependencies>
+		<nextcloud min-version="32" max-version="35"/>
+	</dependencies>
+	<navigations>
+		<navigation>
+			<name>Meetings</name>
+			<route>quickmeet.page.index</route>
+			<icon>app.svg</icon>
+		</navigation>
+	</navigations>
+</info>

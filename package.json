@@ -1,0 +1,29 @@
+{
+  "name": "quickmeet",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-or-later",
+  "scripts": {
+    "build": "vite build --mode production",
+    "dev": "vite build --mode development --watch"
+  },
+  "browserslist": [
+    "extends @nextcloud/browserslist-config"
+  ],
+  "dependencies": {
+    "@nextcloud/axios": "^2.6.0",
+    "@nextcloud/initial-state": "^3.0.0",
+    "@nextcloud/l10n": "^3.4.1",
+    "@nextcloud/router": "^3.2.0",
+    "@nextcloud/vue": "^9.14.1",
+    "vue": "^3.5.45",
+    "vue-material-design-icons": "^5.4.0"
+  },
+  "devDependencies": {
+    "@nextcloud/browserslist-config": "^3.1.2",
+    "@nextcloud/vite-config": "^2.5.4",
+    "sass": "^1.108.2",
+    "typescript": "^6.0.3",
+    "vite": "^7.3.8"
+  }
+}
