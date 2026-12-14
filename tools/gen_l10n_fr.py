@@ -167,6 +167,16 @@ fr = {
 "Starting your microphone and camera…":"Démarrage de votre micro et de votre caméra…",
 "%s's meeting":"Réunion de %s",
 "A guided, friction-free way into Nextcloud Talk meetings":"Rejoindre une réunion Nextcloud Talk sans friction, pas à pas",
+"Meetings (recommended)":"Réunions (recommandé)",
+"Meetings created in the Calendar (\"Add Talk conversation\", public), with AssisTalk or as instant meetings in Talk.":"Réunions créées dans l'Agenda (« Ajouter une conversation Talk », publique), avec AssisTalk ou en réunion instantanée dans Talk.",
+"All public conversations":"Toutes les conversations publiques",
+"Every public Talk link, including conversations shared with \"Copy link\". Not file or password-share conversations.":"Tous les liens Talk publics, y compris les conversations partagées avec « Copier le lien ». Pas les conversations de fichiers ni de partages protégés par mot de passe.",
+"Only AssisTalk links":"Seulement les liens AssisTalk",
+"Plain Talk links open Talk as usual.":"Les liens Talk ordinaires ouvrent Talk comme d'habitude.",
+"AssisTalk: guided path for guests":"AssisTalk : parcours guidé pour les invités",
+"Guests who open one of these Talk links (from an invitation, the Calendar…) first go through the AssisTalk steps: name, microphone and camera check, help if the browser blocks them. Signed-in users go straight to Talk.":"Les invités qui ouvrent l'un de ces liens Talk (invitation, Agenda…) passent d'abord par les étapes AssisTalk : nom, test du micro et de la caméra, aide si le navigateur les bloque. Les utilisateurs connectés vont directement dans Talk.",
+"Saved":"Enregistré",
+"Could not save the setting":"Impossible d'enregistrer le réglage",
 }
 strs=[]
 for f in sorted(glob.glob('src/**/*.*',recursive=True))+glob.glob('lib/**/*.php',recursive=True):

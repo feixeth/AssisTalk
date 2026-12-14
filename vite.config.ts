@@ -5,4 +5,5 @@ export default createAppConfig({
 	home: 'src/home.ts',
 	prejoin: 'src/prejoin.ts',
 	talk: 'src/talk.ts',
+	admin: 'src/admin.ts',
 })

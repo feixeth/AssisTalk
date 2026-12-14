@@ -130,7 +130,11 @@ export async function handoff(token: string, { guestName, micOn, camOn = false, 
 	}
 	// Older versions would open their device dialog on #direct-call, so they get the plain link.
 	store(JOIN_HINT, direct ? null : token)
-	window.location.href = generateUrl('/call/{token}', { token }) + (direct ? '#direct-call' : '')
+	// ?assistalk=1 tells our server-side redirect (GuestRedirectMiddleware) to let this one through.
+	// Talk's own parameters that brought the guest here (e-mail invitations: email, access) are passed back.
+	const query = new URLSearchParams(window.location.search)
+	query.set('assistalk', '1')
+	window.location.href = generateUrl('/call/{token}', { token }) + '?' + query.toString() + (direct ? '#direct-call' : '')
 }
 
 /** Talk 22-25 LocalVideoControlButton: wrapper > NcButton, .no-video-available until the camera is usable */

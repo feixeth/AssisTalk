@@ -15,6 +15,12 @@ App id: `talk_assistant`. Licence: AGPL-3.0-or-later. Built on the QuickMeet pro
   2. **Microphone and camera on one screen**: what the browser is about to ask is explained first (skipped when the browser already allows it), then camera preview, microphone level bar, device lists, "Can you see yourself, and does the bar move?".
      Help pages: **"I clicked Block by mistake"** with instructions for the guest's own browser (Chrome/Edge, Firefox, Safari, iPhone, Android), the operating system blocking the browser (macOS, Windows), device busy, no device. There is always a way to join without microphone or camera.
   3. **Ready**: summary, microphone and camera on or off on arrival, the three buttons to remember.
+- **Plain Talk links** (`/call/{token}`), such as the one the **Calendar** adds with "Add Talk conversation": guests who open them go through the same guided path first. Admins choose which links in *Administration > Talk > AssisTalk*:
+  - **Meetings** (default): public conversations created by the Calendar, by AssisTalk or as Talk instant meetings;
+  - **All public conversations**;
+  - **Only AssisTalk links** (off).
+
+  Signed-in users, private conversations and Talk's other pages are never redirected. Talk's e-mail invitation parameters are kept.
 - **Signed-in users** opening a link get a quick single screen (Meet style) instead.
 - **In Talk**: the guest lands in the call with their name and devices, without Talk's own device dialog; the camera is turned on if they asked for it. Talk's own "check devices" setting is restored once in the call, so other Talk calls are unaffected.
 
@@ -28,6 +34,8 @@ Nextcloud 30 to 36 with Talk. Runtime-tested with Chromium (fake devices) on:
 |---|---|
 | 35 / Talk 25.0.8 | `#direct-call`: straight into the call |
 | 32 / Talk 22.0.20 | plain link; the app presses Talk's "Join call" button itself |
+
+Calendar redirect checked with Calendar 6.7.1 (NC 35) and 6.6.7 (NC 32), which mark their Talk conversations as meetings (`event`). With an older Calendar, choose "All public conversations".
 
 Unknown Talk versions get the plain link, which always works. Not yet tested: Firefox, Safari, iOS, Android, the high-performance backend, lobby, password-protected rooms.
 
@@ -59,6 +67,8 @@ Then install Talk in the container (`php occ app:install spreed`, as `www-data`;
 |---|---|
 | `lib/Service/MeetingService.php` | **All server-side Talk calls** (`OCP\Talk\IBroker`), permission checks, the meetings table. |
 | `lib/Controller/*` | Meetings API (rate-limited), Meetings page, public guest page. |
+| `lib/Middleware/GuestRedirectMiddleware.php` | Sends guests from Talk's `/call/{token}` page to the guided path (`GuestRedirect` decides which rooms, `TalkRooms` reads Talk's tables read-only). `?assistalk=1` marks our own hand-off. |
+| `lib/Settings/Admin.php`, `src/AdminSettings.vue` | The admin setting, in Talk's admin section. |
 | `lib/Listener/TalkPageListener.php` | Loads the small helper script on Talk's pages (does nothing without a hand-off flag). |
 | `lib/Listener/CleanupListener.php` | Deletes rows when Talk deletes the room or the user is deleted. |
 | `src/talkHandoff.ts` | **All client-side Talk internals**: storage keys, direct join, camera, bubbles, restoring Talk's setting. |
@@ -67,8 +77,8 @@ Then install Talk in the container (`php occ app:install spreed`, as `www-data`;
 | `src/composables/useMediaPreview.ts` | Permissions, devices, microphone level. |
 | `docs/handoff-findings.md` | How the hand-off to Talk works, keys and versions. **Read before touching Talk-related code.** |
 
-Rule: the app must never break Talk. Every Talk internal it relies on has a fallback, and all of them live in `MeetingService.php` and `talkHandoff.ts`.
+Rule: the app must never break Talk. Every Talk internal it relies on has a fallback, and all of them live in `MeetingService.php`, `TalkRooms.php` (fails closed: on any doubt the guest stays in Talk) and `talkHandoff.ts`.
 
 ## Data and privacy
 
-One table, `talk_assistant_meetings`: Talk token, title, organizer user id, optional start and end. The organizer's name is looked up when shown, never copied. Rows are deleted with the Talk room or the user. In the browser, a few `localStorage` entries (`talk_assistant.*`, and Talk's own keys listed in the findings doc). No analytics, nothing loaded from external sites.
+One table, `talk_assistant_meetings`: Talk token, title, organizer user id, optional start and end. The organizer's name is looked up when shown, never copied. Rows are deleted with the Talk room or the user. For Calendar meetings, the guest page shows the Talk conversation name and owner, which any guest with the link sees in Talk anyway; nothing is stored. One admin setting, `guest_redirect`. In the browser, a few `localStorage` entries (`talk_assistant.*`, and Talk's own keys listed in the findings doc). No analytics, nothing loaded from external sites.
