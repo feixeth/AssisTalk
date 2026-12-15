@@ -29,6 +29,17 @@ const duration = ref(60)
 const loading = ref(false)
 const error = ref('')
 const copied = ref(false)
+/** "Test my microphone and camera": one link for every meeting, to send the day before */
+const testUrl = window.location.origin + generateUrl('/apps/talk_assistant/test')
+const testCopied = ref(false)
+async function copyTestLink() {
+	try {
+		await navigator.clipboard.writeText(testUrl)
+		testCopied.value = true
+	} catch {
+		// the field stays selectable
+	}
+}
 
 /**
  * Start the clipboard write synchronously inside the click, with the text arriving later:
@@ -163,6 +174,21 @@ async function copyLink() {
 						</NcButton>
 					</div>
 				</section>
+				<section class="home__test">
+					<h3>{{ t('talk_assistant', 'Help your guests get ready') }}</h3>
+					<p class="home__hint">
+						{{ t('talk_assistant', 'Send this link the day before: your guests check their microphone and camera, step by step, without joining any meeting. It works for all meetings, including those created in the Calendar.') }}
+					</p>
+					<input :value="testUrl" readonly :aria-label="t('talk_assistant', 'Equipment test link')" @focus="$event.target.select()">
+					<div class="home__actions">
+						<NcButton @click="copyTestLink">
+							{{ testCopied ? t('talk_assistant', 'Link copied') : t('talk_assistant', 'Copy link') }}
+						</NcButton>
+						<NcButton variant="tertiary" :href="testUrl" target="_blank">
+							{{ t('talk_assistant', 'Try it') }}
+						</NcButton>
+					</div>
+				</section>
 			</main>
 		</NcAppContent>
 	</NcContent>
@@ -185,6 +211,28 @@ async function copyLink() {
 }
 
 .home__result input {
+	width: 100%;
+}
+
+.home__test {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	width: min(480px, 100%);
+	margin-top: 24px;
+	padding-top: 24px;
+	border-top: 1px solid var(--color-border);
+}
+
+.home__test h3 {
+	margin: 0;
+}
+
+.home__test .home__hint {
+	margin: 0;
+}
+
+.home__test input {
 	width: 100%;
 }
 

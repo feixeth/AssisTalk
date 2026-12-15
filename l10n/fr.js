@@ -176,7 +176,40 @@ OC.L10N.register(
 		"AssisTalk: guided path for guests": "AssisTalk : parcours guidé pour les invités",
 		"Guests who open one of these Talk links (from an invitation, the Calendar…) first go through the AssisTalk steps: name, microphone and camera check, help if the browser blocks them. Signed-in users go straight to Talk.": "Les invités qui ouvrent l'un de ces liens Talk (invitation, Agenda…) passent d'abord par les étapes AssisTalk : nom, test du micro et de la caméra, aide si le navigateur les bloque. Les utilisateurs connectés vont directement dans Talk.",
 		"Saved": "Enregistré",
-		"Could not save the setting": "Impossible d'enregistrer le réglage"
+		"Could not save the setting": "Impossible d'enregistrer le réglage",
+		"Done": "Terminé",
+		"{first} and {last}": "{first} et {last}",
+		"Nobody has arrived yet. You can go in and wait: you will see the others as soon as they arrive.": "Personne n'est encore arrivé. Vous pouvez entrer et patienter : vous verrez les autres dès leur arrivée.",
+		"When you enter, you will first wait in a waiting room until the organizer lets you in.": "En entrant, vous patienterez d'abord dans une salle d'attente, jusqu'à ce que l'organisateur vous fasse entrer.",
+		"Equipment test": "Test du matériel",
+		"Let's check your microphone and camera before the meeting, so that everything is ready on the day. We will guide you step by step.": "Vérifions votre micro et votre caméra avant la réunion, pour que tout soit prêt le jour J. Nous allons vous accompagner pas à pas.",
+		"Nothing is recorded. Nobody can see or hear you during the test.": "Rien n'est enregistré. Personne ne peut vous voir ni vous entendre pendant le test.",
+		"Test finished, {name}!": "Test terminé, {name} !",
+		"On the day of the meeting, just open the invitation link you received: we will remember your name, your microphone and your camera.": "Le jour de la réunion, ouvrez simplement le lien d'invitation que vous avez reçu : nous retiendrons votre nom, votre micro et votre caméra.",
+		"You can still join the meeting without a microphone, or try again with another device.": "Vous pourrez quand même rejoindre la réunion sans micro, ou réessayer avec un autre appareil.",
+		"You can close this page.": "Vous pouvez fermer cette page.",
+		"Turn my microphone off": "Couper mon micro",
+		"Turn my microphone on": "Rallumer mon micro",
+		"Turn my camera off": "Couper ma caméra",
+		"Turn my camera on": "Allumer ma caméra",
+		"Nobody can hear you: your microphone is off. Click here to turn it on.": "On ne vous entend pas : votre micro est coupé. Cliquez ici pour le rallumer.",
+		"Help your guests get ready": "Aidez vos invités à se préparer",
+		"Send this link the day before: your guests check their microphone and camera, step by step, without joining any meeting. It works for all meetings, including those created in the Calendar.": "Envoyez ce lien la veille : vos invités vérifient leur micro et leur caméra, pas à pas, sans rejoindre de réunion. Il fonctionne pour toutes les réunions, y compris celles créées dans l'Agenda.",
+		"Equipment test link": "Lien de test du matériel",
+		"Try it": "Essayer",
+		"Equipment test page for guests, to send before a meeting:": "Page de test du matériel pour les invités, à envoyer avant une réunion :",
+		"_The meeting has started: {names} is waiting for you._::_The meeting has started: {names} are waiting for you._": [
+			"La réunion a commencé : {names} vous attend.",
+			"La réunion a commencé : {names} vous attendent."
+		],
+		"_The meeting has started: {names} and %n other person are there._::_The meeting has started: {names} and %n other people are there._": [
+			"La réunion a commencé : {names} et %n autre personne sont là.",
+			"La réunion a commencé : {names} et %n autres personnes sont là."
+		],
+		"_The meeting has started: %n person is already there._::_The meeting has started: %n people are already there._": [
+			"La réunion a commencé : %n personne est déjà là.",
+			"La réunion a commencé : %n personnes sont déjà là."
+		]
 	},
 	"nplurals=2; plural=(n > 1);"
 );

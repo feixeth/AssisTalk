@@ -9,11 +9,12 @@ const state = loadState<{
 	userDisplayName: string | null
 	meeting: { title: string, organizer: string | null, start: number | null, end: number | null } | null
 	instanceName: string
+	mode?: 'join' | 'test'
 }>('talk_assistant', 'prejoin')
 
 // Guests get the guided path; signed-in users keep the quick, single Meet-style screen.
 if (state.userDisplayName) {
 	createApp(PreJoin).mount('#talk_assistant-prejoin')
 } else {
-	createApp(GuestJoin, { token: state.token, meeting: state.meeting, instanceName: state.instanceName }).mount('#talk_assistant-prejoin')
+	createApp(GuestJoin, { token: state.token, meeting: state.meeting, instanceName: state.instanceName, mode: state.mode ?? 'join' }).mount('#talk_assistant-prejoin')
 }

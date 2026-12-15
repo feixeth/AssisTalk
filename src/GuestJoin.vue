@@ -4,8 +4,10 @@
   browser asks) → 3 Ready. Help screens: browser blocked us, the system blocks the browser, device busy.
 -->
 <script setup lang="ts">
-import { getLanguage, t } from '@nextcloud/l10n'
-import { computed, onMounted, ref, useTemplateRef, watch, watchEffect } from 'vue'
+import axios from '@nextcloud/axios'
+import { getLanguage, n, t } from '@nextcloud/l10n'
+import { generateUrl } from '@nextcloud/router'
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch, watchEffect } from 'vue'
 import { useMediaPreview } from './composables/useMediaPreview.ts'
 import { handoff, roomExists } from './talkHandoff.ts'
 
@@ -13,7 +15,10 @@ const props = defineProps<{
 	token: string | null
 	meeting: { title: string, organizer: string | null, start: number | null, end: number | null } | null
 	instanceName: string
+	/** 'test': "Test my microphone and camera" before the day, no meeting at the end */
+	mode?: 'join' | 'test'
 }>()
+const isTest = computed(() => props.mode === 'test')
 
 function load(key: string, storage: Storage = localStorage): string | null {
 	try {
@@ -79,11 +84,66 @@ const when = computed(() => {
 	return m.end ? text + ' – ' + time(new Date(m.end * 1000)) : text
 })
 
+// ---------- who is already there ----------
+type Presence = { known: false } | { known: true, active: boolean, hosts: string[], others: number, lobby: boolean }
+const presence = ref<Presence>({ known: false })
+let presenceTimer = 0
+async function refreshPresence() {
+	if (!props.token || document.visibilityState !== 'visible' || step.value === 'devices') {
+		return
+	}
+	try {
+		const { data } = await axios.get<Presence>(generateUrl('/apps/talk_assistant/api/m/{token}/presence', { token: props.token }))
+		presence.value = data
+	} catch {
+		// rate limited or offline: keep the last answer
+	}
+}
+function startPresence() {
+	if (!props.token || isTest.value) {
+		return
+	}
+	refreshPresence()
+	presenceTimer = window.setInterval(refreshPresence, 20_000)
+	document.addEventListener('visibilitychange', refreshPresence)
+}
+onBeforeUnmount(() => {
+	window.clearInterval(presenceTimer)
+	document.removeEventListener('visibilitychange', refreshPresence)
+})
+watch(() => step.value, (now) => now !== 'devices' && refreshPresence())
+
+function names(list: string[]): string {
+	if (list.length < 2) {
+		return list[0] ?? ''
+	}
+	return t('talk_assistant', '{first} and {last}', { first: list.slice(0, -1).join(', '), last: list[list.length - 1] })
+}
+const presenceText = computed(() => {
+	const p = presence.value
+	if (!p.known) {
+		return ''
+	}
+	if (!p.active) {
+		return t('talk_assistant', 'Nobody has arrived yet. You can go in and wait: you will see the others as soon as they arrive.')
+	}
+	const who = names(p.hosts)
+	if (who && p.others === 0) {
+		return n('talk_assistant', 'The meeting has started: {names} is waiting for you.', 'The meeting has started: {names} are waiting for you.', p.hosts.length, { names: who })
+	}
+	if (who) {
+		return n('talk_assistant', 'The meeting has started: {names} and %n other person are there.', 'The meeting has started: {names} and %n other people are there.', p.others, { names: who })
+	}
+	return n('talk_assistant', 'The meeting has started: %n person is already there.', 'The meeting has started: %n people are already there.', p.others)
+})
+const presenceLive = computed(() => presence.value.known && presence.value.active)
+const presenceLobby = computed(() => presence.value.known && presence.value.lobby)
+
 // ---------- steps ----------
 const steps = computed(() => [
 	{ id: 'welcome', label: t('talk_assistant', 'Welcome') },
 	{ id: 'devices', label: t('talk_assistant', 'Microphone and camera') },
-	{ id: 'ready', label: t('talk_assistant', 'Ready') },
+	{ id: 'ready', label: isTest.value ? t('talk_assistant', 'Done') : t('talk_assistant', 'Ready') },
 ] as const)
 const stepIndex = computed(() => steps.value.findIndex((s) => s.id === step.value))
 
@@ -99,6 +159,7 @@ async function start() {
 
 async function goToDevices() {
 	step.value = 'devices'
+	testResult.value = null
 	trouble.value = false
 	// Nothing to explain when the browser already remembers "Allow": test straight away.
 	if (!granted.value && await media.alreadyAllowed()) {
@@ -121,6 +182,20 @@ function goToReady(withoutCamera = false) {
 		camOn.value = false
 	}
 	step.value = 'ready'
+	if (isTest.value) {
+		rememberDevices() // on the day, the same microphone and camera are picked
+		// Keep the result, then release the devices (camera light off) on the last screen.
+		testResult.value = { mic: granted.value && media.hasAudio.value, cam: granted.value && media.hasVideo.value && !noCamera.value }
+		media.stop()
+	}
+}
+/** Test mode: what worked, kept after the devices are released */
+const testResult = ref<{ mic: boolean, cam: boolean } | null>(null)
+
+function rememberDevices() {
+	save('talk_assistant.guestName', name.value.trim())
+	save('talk_assistant.audioInputId', media.audioInputId.value)
+	save('talk_assistant.videoInputId', media.videoInputId.value)
 }
 
 // ---------- microphone check ----------
@@ -247,17 +322,15 @@ function joinWithoutDevices() {
 }
 
 // ---------- ready ----------
-const micWorks = computed(() => granted.value && media.hasAudio.value)
-const camWorks = computed(() => granted.value && media.hasVideo.value && !noCamera.value)
+const micWorks = computed(() => testResult.value ? testResult.value.mic : granted.value && media.hasAudio.value)
+const camWorks = computed(() => testResult.value ? testResult.value.cam : granted.value && media.hasVideo.value && !noCamera.value)
 
 async function join() {
 	if (room.value !== 'ready') {
 		return
 	}
 	room.value = 'joining'
-	save('talk_assistant.guestName', name.value.trim())
-	save('talk_assistant.audioInputId', media.audioInputId.value)
-	save('talk_assistant.videoInputId', media.videoInputId.value)
+	rememberDevices()
 	const find = (kind: MediaDeviceKind, id: string | null) => media.devices.value.find((d) => d.kind === kind && d.deviceId === id)
 	const devices = granted.value
 		? { audioInput: find('audioinput', media.audioInputId.value), videoInput: find('videoinput', media.videoInputId.value) }
@@ -265,10 +338,19 @@ async function join() {
 	const joinMicOn = micOn.value && (!granted.value || media.hasAudio.value)
 	const joinCamOn = camOn.value && camWorks.value
 	media.stop() // release devices so Talk can claim them
-	await handoff(props.token!, { guestName: name.value.trim(), micOn: joinMicOn, camOn: joinCamOn, devices })
+	await handoff(props.token!, { guestName: name.value.trim(), micOn: joinMicOn, camOn: joinCamOn, devices, assist: true })
 }
 
 onMounted(async () => {
+	if (isTest.value) {
+		room.value = 'ready'
+		if (load(RESUME, sessionStorage) === 'devices' && name.value.trim()) {
+			save(RESUME, null, sessionStorage)
+			step.value = 'devices'
+			ask()
+		}
+		return
+	}
 	if (!props.token) {
 		room.value = 'notfound'
 		return
@@ -279,6 +361,9 @@ onMounted(async () => {
 		step.value = 'devices'
 		ask()
 	}
+	if (room.value === 'ready') {
+		startPresence()
+	}
 })
 </script>
 
@@ -288,7 +373,7 @@ onMounted(async () => {
 			<div class="ta__brand">
 				<span class="ta__logo" aria-hidden="true">{{ instanceName.slice(0, 1).toUpperCase() }}</span>
 				<span class="ta__brand-name">{{ instanceName }}</span>
-				<span class="ta__brand-sub">{{ t('talk_assistant', 'Online meeting') }}</span>
+				<span class="ta__brand-sub">{{ isTest ? t('talk_assistant', 'Equipment test') : t('talk_assistant', 'Online meeting') }}</span>
 			</div>
 			<ol v-if="room === 'ready' || room === 'joining'" class="ta__steps" :aria-label="t('talk_assistant', 'Steps')">
 				<li v-for="(s, i) in steps"
@@ -333,7 +418,9 @@ onMounted(async () => {
 			<form v-else-if="step === 'welcome'" class="ta__card" @submit.prevent="start">
 				<h1>{{ t('talk_assistant', 'Hello!') }}</h1>
 				<p class="ta__lead">
-					{{ t('talk_assistant', 'You are invited to an online meeting. We will guide you step by step.') }}
+					{{ isTest
+						? t('talk_assistant', 'Let\'s check your microphone and camera before the meeting, so that everything is ready on the day. We will guide you step by step.')
+						: t('talk_assistant', 'You are invited to an online meeting. We will guide you step by step.') }}
 				</p>
 
 				<div v-if="meeting" class="ta__meeting">
@@ -352,6 +439,16 @@ onMounted(async () => {
 							aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2" /><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="2" /></svg>
 						<span>{{ when }}</span>
 					</p>
+				</div>
+
+				<div v-if="presenceText" class="ta__presence" :class="{ 'ta__presence--live': presenceLive }" role="status">
+					<span class="ta__presence-dot" aria-hidden="true" />
+					<div>
+						<p>{{ presenceText }}</p>
+						<p v-if="presenceLobby" class="ta__presence-lobby">
+							{{ t('talk_assistant', 'When you enter, you will first wait in a waiting room until the organizer lets you in.') }}
+						</p>
+					</div>
 				</div>
 
 				<label class="ta__label" for="ta-name">{{ t('talk_assistant', 'What is your name?') }}</label>
@@ -375,7 +472,9 @@ onMounted(async () => {
 					{{ t('talk_assistant', 'Start') }} <span aria-hidden="true">→</span>
 				</button>
 				<p class="ta__note">
-					{{ t('talk_assistant', 'No account or software to install. It takes about a minute.') }}
+					{{ isTest
+						? t('talk_assistant', 'Nothing is recorded. Nobody can see or hear you during the test.')
+						: t('talk_assistant', 'No account or software to install. It takes about a minute.') }}
 				</p>
 			</form>
 
@@ -626,8 +725,19 @@ onMounted(async () => {
 					<svg viewBox="0 0 24 24" width="40" height="40"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /></svg>
 				</div>
 				<h1 class="ta__center">
-					{{ t('talk_assistant', 'All set, {name}!', { name: firstName }) }}
+					{{ isTest
+						? t('talk_assistant', 'Test finished, {name}!', { name: firstName })
+						: t('talk_assistant', 'All set, {name}!', { name: firstName }) }}
 				</h1>
+				<div v-if="presenceText" class="ta__presence" :class="{ 'ta__presence--live': presenceLive }" role="status">
+					<span class="ta__presence-dot" aria-hidden="true" />
+					<div>
+						<p>{{ presenceText }}</p>
+						<p v-if="presenceLobby" class="ta__presence-lobby">
+							{{ t('talk_assistant', 'When you enter, you will first wait in a waiting room until the organizer lets you in.') }}
+						</p>
+					</div>
+				</div>
 
 				<ul class="ta__summary">
 					<li>
@@ -639,11 +749,11 @@ onMounted(async () => {
 					<li>
 						<span v-if="micWorks">{{ t('talk_assistant', 'Microphone:') }} <strong>{{ t('talk_assistant', 'works') }}</strong></span>
 						<span v-else>{{ t('talk_assistant', 'Microphone:') }} <strong>{{ t('talk_assistant', 'not available') }}</strong></span>
-						<label v-if="micWorks" class="ta__switch">
+						<label v-if="micWorks && !isTest" class="ta__switch">
 							<input v-model="micOn" type="checkbox">
 							<span>{{ micOn ? t('talk_assistant', 'on when I arrive') : t('talk_assistant', 'off when I arrive') }}</span>
 						</label>
-						<button v-else type="button" class="ta__link" @click="goToDevices">
+						<button v-else-if="!micWorks" type="button" class="ta__link" @click="goToDevices">
 							{{ t('talk_assistant', 'Try again') }}
 						</button>
 					</li>
@@ -651,23 +761,33 @@ onMounted(async () => {
 						<span v-if="camWorks">{{ t('talk_assistant', 'Camera:') }} <strong>{{ t('talk_assistant', 'works') }}</strong></span>
 						<span v-else-if="noCamera && granted && media.hasVideo.value">{{ t('talk_assistant', 'Camera:') }} <strong>{{ t('talk_assistant', 'camera off') }}</strong></span>
 						<span v-else>{{ t('talk_assistant', 'Camera:') }} <strong>{{ t('talk_assistant', 'not available') }}</strong></span>
-						<label v-if="camWorks" class="ta__switch">
+						<label v-if="camWorks && !isTest" class="ta__switch">
 							<input v-model="camOn" type="checkbox">
 							<span>{{ camOn ? t('talk_assistant', 'camera on when I arrive') : t('talk_assistant', 'camera off when I arrive') }}</span>
 						</label>
-						<button v-else-if="noCamera && granted && media.hasVideo.value"
+						<button v-else-if="noCamera && granted && media.hasVideo.value && !isTest"
 							type="button"
 							class="ta__link"
 							@click="noCamera = false; camOn = true">
 							{{ t('talk_assistant', 'Turn on') }}
 						</button>
-						<button v-else type="button" class="ta__link" @click="goToDevices">
+						<button v-else-if="!camWorks" type="button" class="ta__link" @click="goToDevices">
 							{{ t('talk_assistant', 'Try again') }}
 						</button>
 					</li>
 				</ul>
 
-				<button type="button" class="ta__primary ta__primary--big" :disabled="room === 'joining'" @click="join">
+				<template v-if="isTest">
+					<p class="ta__lead ta__center">
+						{{ micWorks
+							? t('talk_assistant', 'On the day of the meeting, just open the invitation link you received: we will remember your name, your microphone and your camera.')
+							: t('talk_assistant', 'You can still join the meeting without a microphone, or try again with another device.') }}
+					</p>
+					<p class="ta__note ta__center">
+						{{ t('talk_assistant', 'You can close this page.') }}
+					</p>
+				</template>
+				<button v-else type="button" class="ta__primary ta__primary--big" :disabled="room === 'joining'" @click="join">
 					<span v-if="room === 'joining'" class="ta__spinner ta__spinner--small ta__spinner--light" aria-hidden="true" />
 					<span v-else aria-hidden="true">→</span>
 					{{ t('talk_assistant', 'Enter the meeting') }}
@@ -1470,6 +1590,60 @@ onMounted(async () => {
 @media (prefers-reduced-motion: reduce) {
 	.ta__spinner {
 		animation-duration: 3s;
+	}
+}
+
+.ta__presence {
+	display: flex;
+	gap: 12px;
+	align-items: flex-start;
+	margin: 0 0 20px;
+	padding: 14px 16px;
+	border-radius: 12px;
+	background: var(--ta-soft);
+	color: var(--ta-text);
+	font-size: 17px;
+	line-height: 1.45;
+}
+
+.ta__presence p {
+	margin: 0;
+}
+
+.ta__presence-lobby {
+	margin-top: 6px !important;
+	color: var(--ta-muted);
+	font-size: 15px;
+}
+
+.ta__presence-dot {
+	flex: none;
+	width: 12px;
+	height: 12px;
+	margin-top: 6px;
+	border-radius: 50%;
+	background: var(--ta-muted);
+}
+
+.ta__presence--live {
+	background: var(--ta-ok-soft);
+}
+
+.ta__presence--live .ta__presence-dot {
+	background: var(--ta-ok);
+	box-shadow: 0 0 0 0 var(--ta-ok);
+	animation: ta-pulse 2s infinite;
+}
+
+@keyframes ta-pulse {
+	0% { box-shadow: 0 0 0 0 rgba(30, 158, 106, .55); }
+	70% { box-shadow: 0 0 0 10px rgba(30, 158, 106, 0); }
+	100% { box-shadow: 0 0 0 0 rgba(30, 158, 106, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.ta__presence--live .ta__presence-dot {
+		animation: none;
 	}
 }
 </style>

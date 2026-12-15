@@ -77,6 +77,22 @@ That's Talk's own camera hotkey (`useHotKey('v', toggleVideo)` in `LocalVideoCon
 - Language-independent. It breaks if Talk renames that class or drops the hotkey.
 - Does nothing if the user turned off keyboard shortcuts in Nextcloud's accessibility settings.
 
+## In the call for real (0.5.0)
+
+The camera button (`.local-video-control-wrapper > button`) already exists while Talk is still joining. Two things must wait for Talk's red "Leave call" button (`button.leave-call`, Talk 19–25), which only exists in the call:
+
+- **Restoring `showMediaSettings`**: if Talk reads the restored value while still joining, it opens its "Check devices" dialog in the call. Restored 3 s after `button.leave-call` appears.
+- **Pressing `v`** to start the camera: Talk's `toggleVideo()` opens the same dialog when video is not yet allowed or available.
+
+Both were seen on a slow test run before the fix, never after (3/3 runs on Talk 25, Talk 22).
+
+## In-call help (0.5.0, `callAssist.ts`)
+
+- Buttons: `button.audio-control-button`, `button.video-control-button`, `button.leave-call` (Talk 22 and 25). On state: the button contains `.microphone-icon` / `.video-icon` only while the device is on.
+- NcButton fixes icon-only widths with `.button-vue:has(.button-vue__text:empty):not(.button-vue--wide)`; the skin outranks it with `:not(#talk-assistant)`, and widens Talk's wrapper boxes with `:has(> button…)`.
+- Talk's own "talking while muted" warning (`SpeakingWhileMutedWarner`, popover on the microphone button) only fires on a new start of speech after 3 s. It could not be triggered with Chrome's fake devices (Chrome refuses `--use-file-for-fake-audio-capture` files here), so our own level check carries the feature on Chromium/Firefox. Tested by giving our listener a synthetic voice.
+- A second `getUserMedia` of the same microphone with echo cancellation on works in Chrome while Talk's track is disabled (level measured); with echo cancellation off Chrome returned silence, so it stays on.
+
 ## Why Plan B is dropped
 
 Calling `POST /room/{token}/participants/active` and `POST /guest/{token}/name` from the app did set the name, but

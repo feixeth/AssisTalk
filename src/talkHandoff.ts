@@ -18,6 +18,8 @@ const JOIN_HINT = 'talk_assistant.joinHint'
 /** {token, value}: Talk's own showMediaSettings before we switched it off, restored once in the call */
 const RESTORE_SETTINGS = 'talk_assistant.restoreMediaSettings'
 const OCS = { headers: { 'OCS-APIRequest': 'true' } }
+/** sessionStorage, this tab only: token of the call joined through the guided path (help + skin in the call) */
+export const ASSIST = 'talk_assistant.assist'
 
 function store(key: string, value: string | null) {
 	try {
@@ -83,7 +85,7 @@ async function talkMajor(): Promise<number> {
  * Older or unknown Talk: plain link, the user clicks Talk's "Join call" (talk.ts points at it),
  * and Talk honours videoDisabled_<token> itself.
  */
-export async function handoff(token: string, { guestName, micOn, camOn = false, devices = {}, shareLink, linkCopied = false }: {
+export async function handoff(token: string, { guestName, micOn, camOn = false, devices = {}, shareLink, linkCopied = false, assist = false }: {
 	guestName?: string
 	micOn: boolean
 	camOn?: boolean
@@ -91,6 +93,8 @@ export async function handoff(token: string, { guestName, micOn, camOn = false, 
 	/** TalkAssistant link to show on Talk's page (host of an instant meeting) */
 	shareLink?: string
 	linkCopied?: boolean
+	/** Guided guest path: bigger labelled buttons and help bubbles in the call (callAssist.ts) */
+	assist?: boolean
 }) {
 	const direct = (await talkMajor()) >= 24
 	// Global Talk flag, not per room: remember the user's own value so talk.ts can put it back
@@ -128,6 +132,15 @@ export async function handoff(token: string, { guestName, micOn, camOn = false, 
 		store(TALK + 'audioOutputId', null)
 		store(TALK + 'audioOutputDevicePreferred', 'true')
 	}
+	try {
+		if (assist) {
+			sessionStorage.setItem(ASSIST, token)
+		} else {
+			sessionStorage.removeItem(ASSIST)
+		}
+	} catch {
+		// no help in the call, the rest works
+	}
 	// Older versions would open their device dialog on #direct-call, so they get the plain link.
 	store(JOIN_HINT, direct ? null : token)
 	// ?assistalk=1 tells our server-side redirect (GuestRedirectMiddleware) to let this one through.
@@ -140,6 +153,14 @@ export async function handoff(token: string, { guestName, micOn, camOn = false, 
 /** Talk 22-25 LocalVideoControlButton: wrapper > NcButton, .no-video-available until the camera is usable */
 function cameraButton(): HTMLButtonElement | null {
 	return document.querySelector<HTMLButtonElement>('.local-video-control-wrapper > button')
+}
+
+/**
+ * In the call for real: Talk 19-25 shows its red "Leave call" button only then (the camera button
+ * already exists in the lobby and while joining, when Talk still reads its device-check setting).
+ */
+function inCall(): boolean {
+	return document.querySelector('button.leave-call') !== null
 }
 
 /** Calls until it returns true, every 300 ms, up to `ms`. Then `onTimeout`. */
@@ -159,7 +180,7 @@ function poll(check: () => boolean, ms: number, onTimeout?: () => void) {
  * A speech bubble above a Talk button. Plain DOM, removed when the button or the bubble is clicked,
  * after `ms`, or when the button disappears. Falls back to a centred banner when there is no button.
  */
-export function showBubble(target: HTMLElement | null, text: string, ms = 30_000) {
+export function showBubble(target: HTMLElement | null, text: string, ms = 30_000, onClick?: () => void): () => void {
 	const bubble = document.createElement('div')
 	bubble.setAttribute('role', 'status')
 	bubble.dataset.talkAssistantBubble = ''
@@ -182,7 +203,10 @@ export function showBubble(target: HTMLElement | null, text: string, ms = 30_000
 		bubble.remove()
 		target?.removeEventListener('click', remove)
 	}
-	bubble.addEventListener('click', remove)
+	bubble.addEventListener('click', () => {
+		remove()
+		onClick?.()
+	})
 	target?.addEventListener('click', remove)
 	window.setTimeout(remove, ms)
 
@@ -213,6 +237,7 @@ export function showBubble(target: HTMLElement | null, text: string, ms = 30_000
 	}
 	document.body.append(bubble)
 	place()
+	return remove
 }
 
 /** Text of a Talk button (its aria-label or title change when its state changes; language-independent compare) */
@@ -240,7 +265,7 @@ export function startVideoInTalk(token: string) {
 	const askUser = () => showBubble(cameraButton(), t('talk_assistant', 'Your camera is off. Click here to turn it on.'))
 	poll(() => {
 		const button = cameraButton()
-		if (!button || button.disabled || button.classList.contains('no-video-available')) {
+		if (!inCall() || !button || button.disabled || button.classList.contains('no-video-available')) {
 			return false
 		}
 		const before = buttonState(button)
@@ -271,8 +296,16 @@ export function restoreSettingsInTalk(token: string) {
 	}
 	const { value } = saved
 	// Talk reads the setting when the page loads, so changing it once in the call only affects later calls.
+	// Once really in the call (not when the camera button shows up: Talk may still be joining and
+	// would open its device check if it read the restored value then), and a few seconds later.
+	let since = 0
 	poll(() => {
-		if (!cameraButton()) {
+		if (!inCall()) {
+			since = 0
+			return false
+		}
+		since ||= Date.now()
+		if (Date.now() - since < 3000) {
 			return false
 		}
 		store(TALK + 'showMediaSettings', value)
@@ -299,7 +332,7 @@ export function showJoinHintInTalk(token: string) {
 	// Talk 19-25 top bar: NcButton with the "join-call" class (verified on Talk 22).
 	const joinButton = () => document.querySelector<HTMLButtonElement>('button.join-call')
 	poll(() => {
-		if (cameraButton()) {
+		if (inCall()) {
 			return true // already in the call
 		}
 		const button = joinButton()
@@ -308,7 +341,7 @@ export function showJoinHintInTalk(token: string) {
 		}
 		button.click()
 		window.setTimeout(() => {
-			if (!cameraButton()) {
+			if (!inCall()) {
 				showBubble(joinButton(), t('talk_assistant', 'Last step: click here to enter the meeting.'), 120_000)
 			}
 		}, 8000)

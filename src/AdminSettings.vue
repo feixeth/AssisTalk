@@ -11,6 +11,7 @@ import NcSettingsSection from '@nextcloud/vue/components/NcSettingsSection'
 type Mode = 'meetings' | 'all' | 'off'
 const mode = ref<Mode>(loadState<{ mode: Mode }>('talk_assistant', 'admin').mode)
 const saving = ref(false)
+const testUrl = window.location.origin + generateUrl('/apps/talk_assistant/test')
 const status = ref<'' | 'saved' | 'error'>('')
 
 const options: { value: Mode, label: string, help: string }[] = [
@@ -63,6 +64,10 @@ async function save(value: Mode) {
 		</NcCheckboxRadioSwitch>
 		<p v-for="option in options.filter((o) => o.value === mode)" :key="option.value" class="ta-admin__help">
 			{{ option.help }}
+		</p>
+		<p class="ta-admin__help">
+			{{ t('talk_assistant', 'Equipment test page for guests, to send before a meeting:') }}
+			<a :href="testUrl" target="_blank" rel="noopener">{{ testUrl }}</a>
 		</p>
 		<p class="ta-admin__status" role="status">
 			<span v-if="status === 'saved'">{{ t('talk_assistant', 'Saved') }}</span>
