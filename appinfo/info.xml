@@ -8,7 +8,7 @@
 	<name>Talk Assistant</name>
 	<summary>A guided, friction-free way into Nextcloud Talk meetings</summary>
 	<description>Create a meeting in one click and share one link. Guests are guided step by step (name, microphone and camera check, help when the browser blocks them) and land directly in the Talk call. Calls run in Nextcloud Talk.</description>
-	<version>0.6.0</version>
+	<version>0.7.0</version>
 	<licence>agpl</licence>
 	<author>ZEDD</author>
 	<namespace>TalkAssistant</namespace>

@@ -254,7 +254,22 @@ OC.L10N.register(
 		"When your browser asks, click \"Allow\" for the microphone and the camera. The page explains everything, and helps you if something is blocked.": "Quand le navigateur le demande, cliquez sur « Autoriser » pour le micro et la caméra. La page explique tout et vous aide si quelque chose bloque.",
 		"Click \"Enter the meeting\".": "Cliquez sur « Entrer dans la réunion ».",
 		"The day before: test your microphone and camera": "La veille : testez votre micro et votre caméra",
-		"No account or software to install. Nothing is recorded during the checks.": "Aucun compte ni logiciel à installer. Rien n'est enregistré pendant les vérifications."
+		"No account or software to install. Nothing is recorded during the checks.": "Aucun compte ni logiciel à installer. Rien n'est enregistré pendant les vérifications.",
+		"AssisTalk: your organisation": "AssisTalk : votre organisation",
+		"Shown to guests on the guided pages, in the invitation text and on the one-page PDF guide. Left empty, the name and colour of this Nextcloud are used.": "Affichés aux invités sur les pages guidées, dans le texte d'invitation et sur le mode d'emploi PDF. Laissés vides, le nom et la couleur de ce Nextcloud sont utilisés.",
+		"Organisation name": "Nom de l'organisation",
+		"Colour": "Couleur",
+		"Use the Nextcloud colour": "Reprendre la couleur de Nextcloud",
+		"Save": "Enregistrer",
+		"Logo": "Logo",
+		"Current logo": "Logo actuel",
+		"No logo: guests see the first letter of the name.": "Pas de logo : les invités voient la première lettre du nom.",
+		"Replace the logo": "Remplacer le logo",
+		"Upload a logo": "Envoyer un logo",
+		"Remove": "Retirer",
+		"PNG or JPEG, 1 MB at most. A wide logo on a white or transparent background works best.": "PNG ou JPEG, 1 Mo maximum. Un logo en largeur sur fond blanc ou transparent rend le mieux.",
+		"The logo is too large (1 MB at most).": "Le logo est trop lourd (1 Mo maximum).",
+		"The logo must be a PNG or JPEG image.": "Le logo doit être une image PNG ou JPEG."
 	},
 	"nplurals=2; plural=(n > 1);"
 );

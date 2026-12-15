@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 namespace OCA\TalkAssistant\Controller;
 
+use OCA\TalkAssistant\Service\Branding;
 use OCA\TalkAssistant\Service\MeetingDirectory;
 use OCA\TalkAssistant\Service\MeetingService;
 use OCP\AppFramework\Controller;
@@ -14,7 +15,6 @@ use OCP\AppFramework\Http\Attribute\FrontpageRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\UserRateLimit;
 use OCP\AppFramework\Http\JSONResponse;
-use OCP\Defaults;
 use OCP\IRequest;
 use OCP\IURLGenerator;
 use OCP\IUserSession;
@@ -27,7 +27,7 @@ class MeetingApiController extends Controller {
 		private IUserSession $userSession,
 		private MeetingDirectory $directory,
 		private IURLGenerator $urlGenerator,
-		private Defaults $defaults,
+		private Branding $branding,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -79,7 +79,7 @@ class MeetingApiController extends Controller {
 			'end' => $meeting['end'] ?? null,
 			'url' => $this->directory->guestUrl($token),
 			'testUrl' => $this->urlGenerator->linkToRouteAbsolute('talk_assistant.public.test'),
-			'instanceName' => $this->defaults->getName(),
+			'brand' => $this->branding->forGuests(),
 		]);
 	}
 }

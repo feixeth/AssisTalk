@@ -7,6 +7,7 @@ declare(strict_types=1);
 namespace OCA\TalkAssistant\Settings;
 
 use OCA\TalkAssistant\AppInfo\Application;
+use OCA\TalkAssistant\Service\Branding;
 use OCA\TalkAssistant\Service\GuestRedirect;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\AppFramework\Services\IInitialState;
@@ -18,12 +19,14 @@ class Admin implements ISettings {
 	public function __construct(
 		private GuestRedirect $redirect,
 		private IInitialState $initialState,
+		private Branding $branding,
 	) {
 	}
 
 	public function getForm(): TemplateResponse {
-		$this->initialState->provideInitialState('admin', ['mode' => $this->redirect->mode()]);
+		$this->initialState->provideInitialState('admin', ['mode' => $this->redirect->mode(), 'branding' => $this->branding->forAdmin()]);
 		Util::addScript(Application::APP_ID, Application::APP_ID . '-admin');
+		Util::addStyle(Application::APP_ID, Application::APP_ID . '-admin');
 		return new TemplateResponse(Application::APP_ID, 'admin');
 	}
 

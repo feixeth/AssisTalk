@@ -5,6 +5,7 @@
  */
 import { getLanguage, t } from '@nextcloud/l10n'
 import qrcode from 'qrcode-generator'
+import { type Brand, rgb, textOn } from './brand.ts'
 
 export interface Invitation {
 	token: string
@@ -14,7 +15,7 @@ export interface Invitation {
 	end: number | null
 	url: string
 	testUrl: string
-	instanceName: string
+	brand: Brand
 }
 
 const locale = getLanguage()
@@ -56,6 +57,7 @@ export function invitationText(inv: Invitation): string {
 		'',
 		tr('See you soon,'),
 		inv.organizer,
+		...(inv.brand.custom ? [inv.brand.name] : []),
 	].join('\n')
 }
 
@@ -118,13 +120,40 @@ export function download(blob: Blob, name: string) {
 	window.setTimeout(() => URL.revokeObjectURL(link.href), 10_000)
 }
 
+function readableOnWhite(color: [number, number, number]): [number, number, number] {
+	let c = color
+	for (let i = 0; i < 12 && textOn('#' + c.map((v) => v.toString(16).padStart(2, '0')).join('')) !== '#ffffff'; i++) {
+		c = c.map((v) => Math.round(v * 0.85)) as [number, number, number]
+	}
+	return c
+}
+
+/** The organisation's logo as a data URL for jsPDF, with its aspect ratio. */
+async function loadLogo(url: string): Promise<{ data: string, format: 'PNG' | 'JPEG', ratio: number }> {
+	const blob = await (await fetch(url, { credentials: 'same-origin' })).blob()
+	const format = blob.type === 'image/jpeg' ? 'JPEG' : 'PNG'
+	const data = await new Promise<string>((resolve, reject) => {
+		const reader = new FileReader()
+		reader.onload = () => resolve(reader.result as string)
+		reader.onerror = reject
+		reader.readAsDataURL(blob)
+	})
+	const img = new Image()
+	img.src = data
+	await img.decode()
+	return { data, format, ratio: img.naturalWidth / img.naturalHeight }
+}
+
 /** One A4 page: what, when, the link and QR code, how to join, the test link, the 3 buttons. */
 export async function invitationPdf(inv: Invitation): Promise<Blob> {
 	const { jsPDF } = await import('jspdf')
 	const doc = new jsPDF({ unit: 'mm', format: 'a4' })
 	const W = 210
 	const M = 18
-	const teal: [number, number, number] = [14, 110, 107]
+	const brandColor = rgb(inv.brand.color)
+	// accents on white (links, step numbers) need contrast: the organisation's colour, darkened if too light
+	const teal = readableOnWhite(brandColor)
+	const tint = brandColor.map((c) => Math.round(255 - (255 - c) * 0.1)) as [number, number, number]
 	const ink: [number, number, number] = [20, 37, 42]
 	const muted: [number, number, number] = [68, 87, 92]
 	const text = (value: string, x: number, y: number, size: number, opts: { bold?: boolean, color?: [number, number, number], width?: number, align?: 'left' | 'center' | 'right' } = {}) => {
@@ -136,11 +165,26 @@ export async function invitationPdf(inv: Invitation): Promise<Blob> {
 		return y + lines.length * size * 0.42
 	}
 
-	// Header band
-	doc.setFillColor(...teal)
+	// Header band in the organisation's colour, its logo on a white tile, its name
+	const onBand = rgb(textOn(inv.brand.color))
+	doc.setFillColor(...brandColor)
 	doc.rect(0, 0, W, 30, 'F')
-	text(tr('Your online meeting'), M, 9, 22, { bold: true, color: [255, 255, 255] })
-	text(inv.instanceName, W - M, 12, 11, { color: [220, 240, 238], align: 'right' })
+	text(tr('Your online meeting'), M, 9, 22, { bold: true, color: onBand })
+	let nameRight = W - M
+	const logo = inv.brand.logoUrl ? await loadLogo(inv.brand.logoUrl).catch(() => null) : null
+	if (logo) {
+		const h = 18
+		const w = Math.min(50, h * logo.ratio)
+		const imgH = w / logo.ratio
+		doc.setFillColor(255, 255, 255)
+		doc.roundedRect(W - M - w - 4, 6 - 2 + (h - imgH) / 2, w + 4, imgH + 4, 2, 2, 'F')
+		doc.addImage(logo.data, logo.format, W - M - w - 2, 6 + (h - imgH) / 2, w, imgH)
+		nameRight = W - M - w - 8
+	}
+	// a logo usually carries the name already: then the name moves to the footer
+	const nameLines: string[] = doc.setFont('helvetica', 'normal').setFontSize(11).splitTextToSize(plain(inv.brand.name), Math.max(30, nameRight - 110))
+	doc.setTextColor(...onBand)
+	doc.text(logo ? [] : nameLines.slice(0, 2), nameRight, 15 - (Math.min(nameLines.length, 2) - 1) * 2.3, { align: 'right', baseline: 'middle' })
 
 	// What and when
 	let y = 40
@@ -198,7 +242,7 @@ export async function invitationPdf(inv: Invitation): Promise<Blob> {
 
 	// Test the day before
 	y += 3
-	doc.setFillColor(236, 244, 243)
+	doc.setFillColor(...tint)
 	const boxTop = y
 	const testLines = doc.splitTextToSize(plain(inv.testUrl), W - 2 * M - 10).length
 	doc.roundedRect(M, boxTop, W - 2 * M, 20 + testLines * 4.5, 3, 3, 'F')
@@ -234,6 +278,9 @@ export async function invitationPdf(inv: Invitation): Promise<Blob> {
 	})
 
 	// Footer
+	if (inv.brand.custom || logo) {
+		text(inv.brand.name, W / 2, 278, 10.5, { bold: true, color: muted, align: 'center', width: W - 2 * M })
+	}
 	text(tr('No account or software to install. Nothing is recorded during the checks.'), W / 2, 284, 9.5, { color: muted, align: 'center', width: W - 2 * M })
 	return doc.output('blob')
 }

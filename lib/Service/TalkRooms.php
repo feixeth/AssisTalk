@@ -156,8 +156,9 @@ class TalkRooms {
 			}
 			$result->closeCursor();
 			return [
-				// active_since is only set while a call runs; also trust live sessions in case it lags
-				'active' => $row['active_since'] !== null || $hosts !== [] || $others > 0,
+				// someone is really in the call (pinged in the last 90 s); active_since alone can stay set
+				// after everyone left without hanging up (closed tab, lost connection)
+				'active' => $hosts !== [] || $others > 0,
 				'hosts' => $hosts,
 				'others' => $others,
 				'lobby' => (int)$row['lobby_state'] === 1,

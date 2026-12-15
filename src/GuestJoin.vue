@@ -4,6 +4,7 @@
   browser asks) → 3 Ready. Help screens: browser blocked us, the system blocks the browser, device busy.
 -->
 <script setup lang="ts">
+import { type Brand, textOn } from './brand.ts'
 import axios from '@nextcloud/axios'
 import { getLanguage, n, t } from '@nextcloud/l10n'
 import { generateUrl } from '@nextcloud/router'
@@ -14,11 +15,14 @@ import { handoff, roomExists } from './talkHandoff.ts'
 const props = defineProps<{
 	token: string | null
 	meeting: { title: string, organizer: string | null, start: number | null, end: number | null } | null
-	instanceName: string
+	brand: Brand
 	/** 'test': "Test my microphone and camera" before the day, no meeting at the end */
 	mode?: 'join' | 'test'
 }>()
 const isTest = computed(() => props.mode === 'test')
+/** the organisation's colour drives the buttons; text colour picked for contrast */
+const brandStyle = computed(() => ({ '--ta-primary': props.brand.color, '--ta-primary-text': textOn(props.brand.color) }))
+const logoFailed = ref(false)
 
 function load(key: string, storage: Storage = localStorage): string | null {
 	try {
@@ -124,7 +128,7 @@ const presenceText = computed(() => {
 	if (!p.known) {
 		return ''
 	}
-	if (!p.active) {
+	if (!p.active || (p.hosts.length === 0 && p.others === 0)) {
 		return t('talk_assistant', 'Nobody has arrived yet. You can go in and wait: you will see the others as soon as they arrive.')
 	}
 	const who = names(p.hosts)
@@ -136,7 +140,7 @@ const presenceText = computed(() => {
 	}
 	return n('talk_assistant', 'The meeting has started: %n person is already there.', 'The meeting has started: %n people are already there.', p.others)
 })
-const presenceLive = computed(() => presence.value.known && presence.value.active)
+const presenceLive = computed(() => presence.value.known && presence.value.active && (presence.value.hosts.length > 0 || presence.value.others > 0))
 const presenceLobby = computed(() => presence.value.known && presence.value.lobby)
 
 // ---------- steps ----------
@@ -368,11 +372,16 @@ onMounted(async () => {
 </script>
 
 <template>
-	<div class="ta">
+	<div class="ta" :style="brandStyle">
 		<div class="ta__header" role="banner">
 			<div class="ta__brand">
-				<span class="ta__logo" aria-hidden="true">{{ instanceName.slice(0, 1).toUpperCase() }}</span>
-				<span class="ta__brand-name">{{ instanceName }}</span>
+				<img v-if="brand.logoUrl && !logoFailed"
+					class="ta__logo-img"
+					:src="brand.logoUrl"
+					alt=""
+					@error="logoFailed = true">
+				<span v-else class="ta__logo" aria-hidden="true">{{ brand.name.slice(0, 1).toUpperCase() }}</span>
+				<span class="ta__brand-name">{{ brand.name }}</span>
 				<span class="ta__brand-sub">{{ isTest ? t('talk_assistant', 'Equipment test') : t('talk_assistant', 'Online meeting') }}</span>
 			</div>
 			<ol v-if="room === 'ready' || room === 'joining'" class="ta__steps" :aria-label="t('talk_assistant', 'Steps')">
@@ -893,6 +902,22 @@ onMounted(async () => {
 	background: var(--ta-primary);
 	color: var(--ta-primary-text);
 	font-weight: 700;
+}
+
+.ta__logo-img {
+	display: block;
+	max-width: 160px;
+	height: 40px;
+	object-fit: contain;
+}
+
+@media (prefers-color-scheme: dark) {
+	/* logos are usually drawn for light backgrounds */
+	.ta__logo-img {
+		padding: 4px 6px;
+		border-radius: 8px;
+		background: #fff;
+	}
 }
 
 .ta__brand-name {

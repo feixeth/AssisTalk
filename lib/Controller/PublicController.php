@@ -7,6 +7,7 @@ declare(strict_types=1);
 namespace OCA\TalkAssistant\Controller;
 
 use OCA\TalkAssistant\AppInfo\Application;
+use OCA\TalkAssistant\Service\Branding;
 use OCA\TalkAssistant\Service\MeetingDirectory;
 use OCA\TalkAssistant\Service\TalkRooms;
 use OCP\AppFramework\Controller;
@@ -17,7 +18,6 @@ use OCP\AppFramework\Http\Attribute\PublicPage;
 use OCP\AppFramework\Http\JSONResponse;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\AppFramework\Services\IInitialState;
-use OCP\Defaults;
 use OCP\IRequest;
 use OCP\IUserSession;
 use OCP\Util;
@@ -29,7 +29,7 @@ class PublicController extends Controller {
 		private IUserSession $userSession,
 		private IInitialState $initialState,
 		private MeetingDirectory $directory,
-		private Defaults $defaults,
+		private Branding $branding,
 		private TalkRooms $rooms,
 	) {
 		parent::__construct($appName, $request);
@@ -47,7 +47,7 @@ class PublicController extends Controller {
 			'token' => $valid ? $token : null,
 			'userDisplayName' => $user?->getDisplayName(),
 			'meeting' => $valid ? $this->directory->describe($token) : null,
-			'instanceName' => $this->defaults->getName(),
+			'brand' => $this->branding->forGuests(),
 			'mode' => 'join',
 		]);
 		Util::addScript(Application::APP_ID, Application::APP_ID . '-prejoin');
@@ -68,7 +68,7 @@ class PublicController extends Controller {
 			'token' => null,
 			'userDisplayName' => null, // signed-in users get the guided test too
 			'meeting' => null,
-			'instanceName' => $this->defaults->getName(),
+			'brand' => $this->branding->forGuests(),
 			'mode' => 'test',
 		]);
 		Util::addScript(Application::APP_ID, Application::APP_ID . '-prejoin');
