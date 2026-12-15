@@ -4,7 +4,7 @@ import axios from '@nextcloud/axios'
 import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
 import { generateUrl } from '@nextcloud/router'
-import { ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import NcAppContent from '@nextcloud/vue/components/NcAppContent'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActions from '@nextcloud/vue/components/NcActions'
@@ -15,7 +15,28 @@ import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import IconLink from 'vue-material-design-icons/Link.vue'
 import IconVideo from 'vue-material-design-icons/Video.vue'
+import InvitationDialog from './InvitationDialog.vue'
+import { when } from './invitation.ts'
 import { handoff } from './talkHandoff.ts'
+
+// ---------- coming meetings (created here or found in the user's calendars) ----------
+interface Upcoming { token: string, title: string, start: number | null, end: number | null, recurring: boolean, source: 'assistalk' | 'calendar', url: string }
+const upcoming = ref<Upcoming[] | null>(null)
+const inviting = ref<{ token: string, fromCalendar: boolean } | null>(null)
+async function loadUpcoming() {
+	try {
+		const { data } = await axios.get<{ meetings: Upcoming[] }>(generateUrl('/apps/talk_assistant/api/meetings'))
+		upcoming.value = data.meetings
+	} catch (e) {
+		upcoming.value = []
+		console.error(e)
+	}
+}
+onMounted(loadUpcoming)
+const upcomingRows = computed(() => (upcoming.value ?? []).map((m) => ({
+	...m,
+	date: m.start ? when(m) : (m.recurring ? t('talk_assistant', 'Recurring meeting') : t('talk_assistant', 'No date')),
+})))
 
 const meeting = ref<{ token: string, url: string, name: string } | null>(null)
 const { canCreate, talkAvailable } = loadState<{ canCreate: boolean, talkAvailable: boolean }>('talk_assistant', 'home', { canCreate: true, talkAvailable: true })
@@ -82,6 +103,7 @@ async function createMeeting(instant: boolean) {
 			return // page navigates away; keep the button disabled
 		}
 		meeting.value = data
+		loadUpcoming()
 		planning.value = false
 		title.value = ''
 		startLocal.value = ''
@@ -169,11 +191,36 @@ async function copyLink() {
 						<NcButton @click="copyLink">
 							{{ copied ? t('talk_assistant', 'Link copied') : t('talk_assistant', 'Copy link') }}
 						</NcButton>
+						<NcButton @click="inviting = { token: meeting.token, fromCalendar: false }">
+							{{ t('talk_assistant', 'Prepare the invitation') }}
+						</NcButton>
 						<NcButton variant="primary" :href="meeting.url">
 							{{ t('talk_assistant', 'Join now') }}
 						</NcButton>
 					</div>
 				</section>
+				<section v-if="upcomingRows.length" class="home__list">
+					<h3>{{ t('talk_assistant', 'Your coming meetings') }}</h3>
+					<p class="home__hint">
+						{{ t('talk_assistant', 'Created here or in your Calendar with a Talk conversation. Prepare a ready-to-send invitation for each.') }}
+					</p>
+					<ul>
+						<li v-for="m in upcomingRows" :key="m.token" class="home__item">
+							<div class="home__item-text">
+								<strong>{{ m.title }}</strong>
+								<span>{{ m.date }}</span>
+								<span class="home__badge">{{ m.source === 'calendar' ? t('talk_assistant', 'Calendar') : t('talk_assistant', 'AssisTalk') }}</span>
+							</div>
+							<NcButton @click="inviting = { token: m.token, fromCalendar: m.source === 'calendar' }">
+								{{ t('talk_assistant', 'Invitation') }}
+							</NcButton>
+						</li>
+					</ul>
+				</section>
+				<InvitationDialog v-if="inviting"
+					:token="inviting.token"
+					:fromCalendar="inviting.fromCalendar"
+					@close="inviting = null" />
 				<section class="home__test">
 					<h3>{{ t('talk_assistant', 'Help your guests get ready') }}</h3>
 					<p class="home__hint">
@@ -212,6 +259,57 @@ async function copyLink() {
 
 .home__result input {
 	width: 100%;
+}
+
+.home__list {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	width: min(560px, 100%);
+	margin-top: 24px;
+}
+
+.home__list h3,
+.home__list .home__hint {
+	margin: 0;
+}
+
+.home__list ul {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.home__item {
+	display: flex;
+	gap: 12px;
+	align-items: center;
+	justify-content: space-between;
+	padding: 12px 14px;
+	border: 1px solid var(--color-border);
+	border-radius: var(--border-radius-large, 10px);
+}
+
+.home__item-text {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+}
+
+.home__item-text span {
+	color: var(--color-text-maxcontrast);
+}
+
+.home__badge {
+	align-self: flex-start;
+	padding: 0 8px;
+	border-radius: 10px;
+	background: var(--color-background-dark);
+	font-size: 12px;
 }
 
 .home__test {

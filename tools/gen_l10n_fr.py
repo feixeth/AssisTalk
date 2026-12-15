@@ -201,11 +201,59 @@ fr = {
 "_The meeting has started: {names} is waiting for you._::_The meeting has started: {names} are waiting for you._":["La réunion a commencé : {names} vous attend.","La réunion a commencé : {names} vous attendent."],
 "_The meeting has started: {names} and %n other person are there._::_The meeting has started: {names} and %n other people are there._":["La réunion a commencé : {names} et %n autre personne sont là.","La réunion a commencé : {names} et %n autres personnes sont là."],
 "_The meeting has started: %n person is already there._::_The meeting has started: %n people are already there._":["La réunion a commencé : %n personne est déjà là.","La réunion a commencé : %n personnes sont déjà là."],
+"Recurring meeting":"Réunion récurrente",
+"No date":"Sans date",
+"Prepare the invitation":"Préparer l'invitation",
+"Your coming meetings":"Vos prochaines réunions",
+"Created here or in your Calendar with a Talk conversation. Prepare a ready-to-send invitation for each.":"Créées ici ou dans votre Agenda avec une conversation Talk. Préparez pour chacune une invitation prête à envoyer.",
+"Calendar":"Agenda",
+"AssisTalk":"AssisTalk",
+"Invitation":"Invitation",
+"Invitation: {title}":"Invitation : {title}",
+"Only the organizer or a moderator of this conversation can prepare its invitation.":"Seul l'organisateur ou un modérateur de cette conversation peut préparer son invitation.",
+"1. The message":"1. Le message",
+"Paste it into the description of the event in your Calendar, so it goes out with the invitation, or into an e-mail.":"Collez-le dans la description de l'événement de votre Agenda, pour qu'il parte avec l'invitation, ou dans un e-mail.",
+"Paste it into an e-mail, or into the description of a Calendar event.":"Collez-le dans un e-mail, ou dans la description d'un événement de l'Agenda.",
+"Invitation text":"Texte de l'invitation",
+"Text copied":"Texte copié",
+"Copy the text":"Copier le texte",
+"Copy the link only":"Copier seulement le lien",
+"QR code of the meeting link":"QR code du lien de la réunion",
+"2. The QR code":"2. Le QR code",
+"Guests on a phone or tablet open their camera and point it at the code. Useful on a printed letter.":"Sur téléphone ou tablette, l'invité ouvre l'appareil photo et le pointe vers le code. Pratique sur un courrier imprimé.",
+"Download the QR code (image)":"Télécharger le QR code (image)",
+"3. The one-page guide (PDF)":"3. Le mode d'emploi d'une page (PDF)",
+"To attach to the e-mail or print: the date, the link and QR code, how to join in 4 steps, the test link and the 3 buttons to remember.":"À joindre à l'e-mail ou à imprimer : la date, le lien et le QR code, comment rejoindre en 4 étapes, le lien de test et les 3 boutons à retenir.",
+"Download the guide (PDF)":"Télécharger le mode d'emploi (PDF)",
+"{day}, from {start} to {end}":"{day}, de {start} à {end}",
+"{day} at {start}":"{day} à {start}",
+"Hello,":"Bonjour,",
+"You are invited to the online meeting \"{title}\": {date}.":"Vous êtes invité(e) à la réunion en ligne « {title} » : {date}.",
+"You are invited to the online meeting \"{title}\".":"Vous êtes invité(e) à la réunion en ligne « {title} ».",
+"To join, just click this link. A page will guide you step by step:":"Pour participer, cliquez simplement sur ce lien. Une page vous guide pas à pas :",
+"No account or software to install. You need a computer, tablet or phone with a microphone, and a camera if possible.":"Aucun compte ni logiciel à installer. Il vous faut un ordinateur, une tablette ou un téléphone avec un micro, et si possible une caméra.",
+"You can test your microphone and camera the day before with this link:":"Vous pouvez tester votre micro et votre caméra la veille avec ce lien :",
+"See you soon,":"À bientôt,",
+"Your online meeting":"Votre réunion en ligne",
+"On a phone or tablet":"Sur téléphone ou tablette",
+"Open the camera and point it at the square: tap the link that appears.":"Ouvrez l'appareil photo et visez le carré : touchez le lien qui apparaît.",
+"On a computer":"Sur ordinateur",
+"Type this address in your browser, or click it in the e-mail you received:":"Tapez cette adresse dans votre navigateur, ou cliquez dessus dans l'e-mail reçu :",
+"How to join":"Comment rejoindre",
+"Open the link, or scan the square above.":"Ouvrez le lien, ou scannez le carré ci-dessus.",
+"Type your name.":"Tapez votre nom.",
+"When your browser asks, click \"Allow\" for the microphone and the camera. The page explains everything, and helps you if something is blocked.":"Quand le navigateur le demande, cliquez sur « Autoriser » pour le micro et la caméra. La page explique tout et vous aide si quelque chose bloque.",
+"Click \"Enter the meeting\".":"Cliquez sur « Entrer dans la réunion ».",
+"The day before: test your microphone and camera":"La veille : testez votre micro et votre caméra",
+"No account or software to install. Nothing is recorded during the checks.":"Aucun compte ni logiciel à installer. Rien n'est enregistré pendant les vérifications.",
 }
 strs=[]
 for f in sorted(glob.glob('src/**/*.*',recursive=True))+glob.glob('lib/**/*.php',recursive=True):
     s=open(f).read()
     for m in re.finditer(r"""t\(\s*'talk_assistant',\s*'((?:[^'\\]|\\.)*)'""",s):
+        v=m.group(1).replace("\\'","'")
+        if v not in strs: strs.append(v)
+    for m in re.finditer(r"""\btr\(\s*'((?:[^'\\]|\\.)*)'""",s):
         v=m.group(1).replace("\\'","'")
         if v not in strs: strs.append(v)
     for m in re.finditer(r"""->t\(\s*'((?:[^'\\]|\\.)*)'""",s):

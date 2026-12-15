@@ -7,7 +7,7 @@ declare(strict_types=1);
 namespace OCA\TalkAssistant\Controller;
 
 use OCA\TalkAssistant\AppInfo\Application;
-use OCA\TalkAssistant\Service\MeetingService;
+use OCA\TalkAssistant\Service\MeetingDirectory;
 use OCA\TalkAssistant\Service\TalkRooms;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http\Attribute\AnonRateLimit;
@@ -28,7 +28,7 @@ class PublicController extends Controller {
 		IRequest $request,
 		private IUserSession $userSession,
 		private IInitialState $initialState,
-		private MeetingService $meetings,
+		private MeetingDirectory $directory,
 		private Defaults $defaults,
 		private TalkRooms $rooms,
 	) {
@@ -46,7 +46,7 @@ class PublicController extends Controller {
 		$this->initialState->provideInitialState('prejoin', [
 			'token' => $valid ? $token : null,
 			'userDisplayName' => $user?->getDisplayName(),
-			'meeting' => $valid ? ($this->meetings->findPublic($token) ?? $this->fromTalk($token)) : null,
+			'meeting' => $valid ? $this->directory->describe($token) : null,
 			'instanceName' => $this->defaults->getName(),
 			'mode' => 'join',
 		]);
@@ -89,19 +89,5 @@ class PublicController extends Controller {
 		$response = new JSONResponse($presence === null ? ['known' => false] : ['known' => true] + $presence);
 		$response->cacheFor(0);
 		return $response;
-	}
-
-	/**
-	 * A public meeting not created here (e.g. from the Calendar): its Talk name and owner.
-	 * Anyone with the link can join and see them anyway; private conversations show nothing.
-	 *
-	 * @return array{title: string, organizer: ?string, start: null, end: null}|null
-	 */
-	private function fromTalk(string $token): ?array {
-		$room = $this->rooms->find($token);
-		if ($room === null || $room['type'] !== TalkRooms::TYPE_PUBLIC || $room['name'] === '') {
-			return null;
-		}
-		return ['title' => $room['name'], 'organizer' => $this->rooms->ownerName($room['id']), 'start' => null, 'end' => null];
 	}
 }

@@ -16,6 +16,8 @@
     "@nextcloud/l10n": "^3.4.1",
     "@nextcloud/router": "^3.2.0",
     "@nextcloud/vue": "^9.14.1",
+    "jspdf": "^4.2.1",
+    "qrcode-generator": "^1.5.2",
     "vue": "^3.5.45",
     "vue-material-design-icons": "^5.4.0"
   },

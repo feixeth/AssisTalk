@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 namespace OCA\TalkAssistant\Listener;
 
+use OCA\TalkAssistant\Service\CalendarLinks;
 use OCA\TalkAssistant\Service\MeetingService;
 use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventListener;
@@ -23,18 +24,21 @@ class CleanupListener implements IEventListener {
 
 	public function __construct(
 		private MeetingService $meetings,
+		private CalendarLinks $calendarLinks,
 	) {
 	}
 
 	public function handle(Event $event): void {
 		if ($event instanceof UserDeletedEvent) {
 			$this->meetings->forgetUser($event->getUser()->getUID());
+			$this->calendarLinks->forgetUser($event->getUser()->getUID());
 			return;
 		}
 		if (is_a($event, self::TALK_ROOM_DELETED) && method_exists($event, 'getRoom')) {
 			$room = $event->getRoom();
 			if (is_object($room) && method_exists($room, 'getToken')) {
 				$this->meetings->forgetRoom((string)$room->getToken());
+				$this->calendarLinks->forgetToken((string)$room->getToken());
 			}
 		}
 	}

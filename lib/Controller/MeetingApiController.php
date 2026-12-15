@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 namespace OCA\TalkAssistant\Controller;
 
+use OCA\TalkAssistant\Service\MeetingDirectory;
 use OCA\TalkAssistant\Service\MeetingService;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
@@ -13,7 +14,9 @@ use OCP\AppFramework\Http\Attribute\FrontpageRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\UserRateLimit;
 use OCP\AppFramework\Http\JSONResponse;
+use OCP\Defaults;
 use OCP\IRequest;
+use OCP\IURLGenerator;
 use OCP\IUserSession;
 
 class MeetingApiController extends Controller {
@@ -22,6 +25,9 @@ class MeetingApiController extends Controller {
 		IRequest $request,
 		private MeetingService $meetings,
 		private IUserSession $userSession,
+		private MeetingDirectory $directory,
+		private IURLGenerator $urlGenerator,
+		private Defaults $defaults,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -47,5 +53,33 @@ class MeetingApiController extends Controller {
 			$this->meetings->create($this->userSession->getUser(), $title, $toDate($start), $toDate($end), $permanent),
 			Http::STATUS_CREATED,
 		);
+	}
+
+	/** The user's coming meetings (created here or found in their calendars), for invitations. */
+	#[NoAdminRequired]
+	#[FrontpageRoute(verb: 'GET', url: '/api/meetings')]
+	public function index(): JSONResponse {
+		return new JSONResponse(['meetings' => $this->directory->upcoming($this->userSession->getUser()->getUID())]);
+	}
+
+	/** Everything the invitation kit needs (text, QR code, PDF), for the conversation's hosts. */
+	#[NoAdminRequired]
+	#[FrontpageRoute(verb: 'GET', url: '/api/meetings/{token}/invitation', requirements: ['token' => '[a-z0-9]{4,30}'])]
+	public function invitation(string $token): JSONResponse {
+		$user = $this->userSession->getUser();
+		if (!$this->directory->canInvite($user->getUID(), $token)) {
+			return new JSONResponse(['error' => 'not_found'], Http::STATUS_NOT_FOUND);
+		}
+		$meeting = $this->directory->describe($token);
+		return new JSONResponse([
+			'token' => $token,
+			'title' => $meeting['title'] ?? '',
+			'organizer' => $meeting['organizer'] ?? $user->getDisplayName(),
+			'start' => $meeting['start'] ?? null,
+			'end' => $meeting['end'] ?? null,
+			'url' => $this->directory->guestUrl($token),
+			'testUrl' => $this->urlGenerator->linkToRouteAbsolute('talk_assistant.public.test'),
+			'instanceName' => $this->defaults->getName(),
+		]);
 	}
 }

@@ -135,6 +135,33 @@ class MeetingService {
 		];
 	}
 
+	/**
+	 * Meetings this user created here, still to come (or without a date and created recently, or permanent).
+	 *
+	 * @return list<array{token: string, title: string, start: ?int, end: ?int, createdAt: int}>
+	 */
+	public function listFor(string $uid): array {
+		$query = $this->db->getQueryBuilder();
+		$query->select('token', 'title', 'starts_at', 'ends_at', 'created_at')
+			->from(self::TABLE)
+			->where($query->expr()->eq('organizer_uid', $query->createNamedParameter($uid)))
+			->orderBy('created_at', 'DESC')
+			->setMaxResults(200);
+		$result = $query->executeQuery();
+		$out = [];
+		while ($row = $result->fetch()) {
+			$out[] = [
+				'token' => (string)$row['token'],
+				'title' => (string)$row['title'],
+				'start' => $row['starts_at'] !== null ? (int)$row['starts_at'] : null,
+				'end' => $row['ends_at'] !== null ? (int)$row['ends_at'] : null,
+				'createdAt' => (int)$row['created_at'],
+			];
+		}
+		$result->closeCursor();
+		return $out;
+	}
+
 	/** Talk deleted the room (expired, or deleted by a moderator). */
 	public function forgetRoom(string $token): void {
 		$query = $this->db->getQueryBuilder();

@@ -11,8 +11,8 @@ use OCP\IConfig;
 
 /**
  * Which plain Talk links (/call/{token}) send guests through the guided path first.
- * Meetings created in the Calendar ("Add Talk conversation") are Talk "event" rooms,
- * so they are covered by the default mode.
+ * Default mode: Talk "event" rooms (Calendar, AssisTalk) and instant meetings, plus any public
+ * conversation linked from a calendar event or created with AssisTalk.
  */
 class GuestRedirect {
 	public const KEY = 'guest_redirect';
@@ -30,6 +30,8 @@ class GuestRedirect {
 	public function __construct(
 		private IConfig $config,
 		private TalkRooms $rooms,
+		private MeetingService $meetings,
+		private CalendarLinks $calendarLinks,
 	) {
 	}
 
@@ -54,6 +56,12 @@ class GuestRedirect {
 		if ($room === null || $room['type'] !== TalkRooms::TYPE_PUBLIC) {
 			return false;
 		}
-		return in_array($room['objectType'], $mode === self::MODE_ALL ? self::ALL_TYPES : self::MEETING_TYPES, true);
+		if (in_array($room['objectType'], $mode === self::MODE_ALL ? self::ALL_TYPES : self::MEETING_TYPES, true)) {
+			return true;
+		}
+		// Ordinary public conversations used as meetings: linked from a calendar event (existing
+		// conversation picked in the Calendar, Talk's "Schedule a meeting", a pasted link), or
+		// created here with a permanent link.
+		return $this->calendarLinks->isKnown($token) || $this->meetings->findPublic($token) !== null;
 	}
 }

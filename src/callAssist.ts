@@ -21,61 +21,111 @@ const leaveButton = () => document.querySelector<HTMLButtonElement>('button.leav
 const micOn = (button: HTMLElement) => button.querySelector('.microphone-icon') !== null
 const camOn = (button: HTMLElement) => button.querySelector('.video-icon') !== null
 
+/*
+ * One look for the whole call bar: every control 48 px high on the same translucent background,
+ * round icon buttons, microphone and camera as one pill with their device menu attached, red when
+ * off, Talk's red leave button at the same height. `:not(#talk-assistant)` outranks NcButton's
+ * own size rules without touching Talk's markup.
+ */
+const R = `html.${ROOT_CLASS}`
+const N = ':not(#talk-assistant)'
+const BAR = `${R} .bottom-bar`
+const MAIN = `button.audio-control-button${N}, ${BAR} button.video-control-button${N}`
+const PILL = '.local-audio-control-wrapper, .local-video-control-wrapper'
+const FIT = 'data-talk-assistant-fit'
 const STYLE = `
-html.${ROOT_CLASS} button.audio-control-button,
-html.${ROOT_CLASS} button.video-control-button,
-html.${ROOT_CLASS} button.leave-call {
-	min-height: 52px !important;
-	min-width: 52px !important;
-	border-radius: 26px !important;
-	font-size: 16px !important;
-}
-html.${ROOT_CLASS} button.audio-control-button .material-design-icon svg,
-html.${ROOT_CLASS} button.video-control-button .material-design-icon svg,
-html.${ROOT_CLASS} button.leave-call .material-design-icon svg {
-	width: 26px !important;
-	height: 26px !important;
-}
-html.${ROOT_CLASS} button.audio-control-button,
-html.${ROOT_CLASS} button.video-control-button {
-	background: rgba(255, 255, 255, .14) !important;
-}
-html.${ROOT_CLASS} button.audio-control-button[${LABEL}="off"],
-html.${ROOT_CLASS} button.video-control-button[${LABEL}="off"] {
-	background: #c62828 !important;
+${R} { --ta-h: 48px; --ta-bg: rgba(255, 255, 255, .13); --ta-bg-hover: rgba(255, 255, 255, .24); --ta-off: #c62828; --ta-off-hover: #b71c1c; }
+${BAR} { gap: 10px; }
+${BAR} .bottom-bar-call-controls, ${BAR} .buttons-bar { gap: 10px !important; align-items: center !important; }
+
+/* round icon buttons: fullscreen, background, screen share, reactions, raise hand… */
+${BAR} button.button-vue${N} {
+	height: var(--ta-h) !important;
+	min-height: var(--ta-h) !important;
+	width: var(--ta-h) !important;
+	min-width: var(--ta-h) !important;
+	border-radius: calc(var(--ta-h) / 2) !important;
+	background: var(--ta-bg) !important;
 	color: #fff !important;
+	border: none !important;
 }
-@media (min-width: 1100px) {
-	/* :not(#…) outranks NcButton's own icon-only width rule */
-	html.${ROOT_CLASS} button.audio-control-button[${LABEL}]:not(#talk-assistant),
-	html.${ROOT_CLASS} button.video-control-button[${LABEL}]:not(#talk-assistant) {
-		width: auto !important;
-		max-width: none !important;
-		padding-inline: 12px 16px !important;
-	}
-	/* Talk sizes the boxes around these buttons to one icon */
-	html.${ROOT_CLASS} :has(> button.audio-control-button[${LABEL}]),
-	html.${ROOT_CLASS} :has(> button.video-control-button[${LABEL}]) {
-		width: auto !important;
-		max-width: none !important;
-		flex: none !important;
-	}
-	html.${ROOT_CLASS} button.audio-control-button[${LABEL}] .button-vue__wrapper,
-	html.${ROOT_CLASS} button.video-control-button[${LABEL}] .button-vue__wrapper {
-		width: auto !important;
-		max-width: none !important;
-	}
-	html.${ROOT_CLASS} button.audio-control-button[${LABEL}] .button-vue__wrapper::after,
-	html.${ROOT_CLASS} button.video-control-button[${LABEL}] .button-vue__wrapper::after {
-		margin-inline-start: 4px;
-		font-weight: bold;
-		white-space: nowrap;
-	}
-	html.${ROOT_CLASS} button.audio-control-button[${LABEL}="on"] .button-vue__wrapper::after { content: var(--talk-assistant-mic-on); }
-	html.${ROOT_CLASS} button.audio-control-button[${LABEL}="off"] .button-vue__wrapper::after { content: var(--talk-assistant-mic-off); }
-	html.${ROOT_CLASS} button.video-control-button[${LABEL}="on"] .button-vue__wrapper::after { content: var(--talk-assistant-cam-on); }
-	html.${ROOT_CLASS} button.video-control-button[${LABEL}="off"] .button-vue__wrapper::after { content: var(--talk-assistant-cam-off); }
+${BAR} button.button-vue${N}:hover:not(:disabled) { background: var(--ta-bg-hover) !important; }
+${BAR} button.button-vue${N}:focus-visible { outline: 3px solid #fff !important; outline-offset: 2px !important; }
+${BAR} button.button-vue${N} .material-design-icon svg { width: 24px !important; height: 24px !important; }
+/* buttons that cannot be used here only add noise */
+${BAR} button.button-vue${N}:disabled:not(.audio-control-button):not(.video-control-button) { display: none !important; }
+${BAR} .action-item, ${BAR} .v-popper { height: auto !important; }
+
+/* microphone and camera: one pill = main button + device menu */
+${BAR} :is(${PILL}) {
+	display: flex !important;
+	align-items: stretch !important;
+	height: var(--ta-h) !important;
+	border-radius: calc(var(--ta-h) / 2) !important;
+	background: var(--ta-bg) !important;
+	overflow: hidden !important;
+	width: auto !important;
+	max-width: none !important;
+	flex: none !important;
+	transition: background-color .15s;
 }
+${BAR} :is(${PILL}):has(button[${LABEL}="off"]) { background: var(--ta-off) !important; }
+${BAR} :is(${PILL}) :is(.v-popper, .action-item) { display: flex !important; height: 100% !important; }
+${BAR} ${MAIN} {
+	width: auto !important;
+	max-width: none !important;
+	background: transparent !important;
+	border-radius: calc(var(--ta-h) / 2) 0 0 calc(var(--ta-h) / 2) !important;
+	padding-inline: 6px 8px !important;
+}
+${BAR} :is(${PILL}) :is(.audio-selector-button, .video-selector-button) button${N} {
+	width: 34px !important;
+	min-width: 34px !important;
+	background: transparent !important;
+	border-radius: 0 calc(var(--ta-h) / 2) calc(var(--ta-h) / 2) 0 !important;
+	border-inline-start: 1px solid rgba(255, 255, 255, .22) !important;
+}
+${BAR} :is(${PILL}) button${N}:hover { background: rgba(255, 255, 255, .12) !important; }
+${BAR} :is(${PILL}):has(button[${LABEL}="off"]) button${N}:hover { background: var(--ta-off-hover) !important; }
+${BAR} ${MAIN} .button-vue__wrapper { width: auto !important; max-width: none !important; }
+
+/* leave: Talk's red, same height and type */
+${BAR} button.leave-call${N} {
+	width: auto !important;
+	padding-inline: 14px 18px !important;
+	background: var(--ta-off) !important;
+}
+${BAR} button.leave-call${N}:hover { background: var(--ta-off-hover) !important; }
+
+/* same type everywhere */
+${BAR} ${MAIN},
+${BAR} button.leave-call${N} { font-size: 16px !important; font-weight: 600 !important; }
+${BAR} button.leave-call${N} .button-vue__text { font-weight: 600 !important; }
+
+/* when Talk's pill markup is missing (other versions): the buttons alone stay round and readable */
+${R} button.audio-control-button[${LABEL}="off"]${N},
+${R} button.video-control-button[${LABEL}="off"]${N} { color: #fff !important; }
+
+/* ${FIT} (set by fitBar): 0 = full size, 1 = labels kept with tighter icon buttons, 2 = icons only, 3 = icons only and smaller */
+${R}:is([${FIT}="0"], [${FIT}="1"]) .bottom-bar :is(${MAIN}) { padding-inline: 12px 16px !important; }
+${R}:is([${FIT}="0"], [${FIT}="1"]) .bottom-bar :is(${MAIN}) .button-vue__wrapper::after { margin-inline-start: 6px; white-space: nowrap; }
+${R}:is([${FIT}="0"], [${FIT}="1"]) .bottom-bar button.audio-control-button[${LABEL}="on"] .button-vue__wrapper::after { content: var(--talk-assistant-mic-on); }
+${R}:is([${FIT}="0"], [${FIT}="1"]) .bottom-bar button.audio-control-button[${LABEL}="off"] .button-vue__wrapper::after { content: var(--talk-assistant-mic-off); }
+${R}:is([${FIT}="0"], [${FIT}="1"]) .bottom-bar button.video-control-button[${LABEL}="on"] .button-vue__wrapper::after { content: var(--talk-assistant-cam-on); }
+${R}:is([${FIT}="0"], [${FIT}="1"]) .bottom-bar button.video-control-button[${LABEL}="off"] .button-vue__wrapper::after { content: var(--talk-assistant-cam-off); }
+${R}[${FIT}="1"] .bottom-bar, ${R}[${FIT}="1"] .bottom-bar :is(.bottom-bar-call-controls, .buttons-bar) { gap: 6px !important; }
+${R}[${FIT}="1"] .bottom-bar button.button-vue${N}:not(.audio-control-button):not(.video-control-button):not(.leave-call) { width: 42px !important; min-width: 42px !important; height: 42px !important; min-height: 42px !important; }
+${R}[${FIT}="1"] .bottom-bar :is(${PILL}) :is(.audio-selector-button, .video-selector-button) button${N}${N} { width: 28px !important; min-width: 28px !important; height: var(--ta-h) !important; min-height: var(--ta-h) !important; }
+${R}[${FIT}="1"] .bottom-bar :is(${MAIN}) { padding-inline: 10px 12px !important; }
+${R}[${FIT}="1"] .bottom-bar button.leave-call${N} { padding-inline: 10px 14px !important; }
+${R}[${FIT}="3"] { --ta-h: 40px; }
+${R}[${FIT}="3"] .bottom-bar { padding-inline: 4px !important; }
+${R}[${FIT}="3"] .bottom-bar button.button-vue${N}:not(.audio-control-button):not(.video-control-button):not(.leave-call) { width: 36px !important; min-width: 36px !important; height: 36px !important; min-height: 36px !important; }
+${R}[${FIT}="3"] .bottom-bar :is(${PILL}) :is(.audio-selector-button, .video-selector-button) button${N}${N} { width: 24px !important; min-width: 24px !important; height: var(--ta-h) !important; min-height: var(--ta-h) !important; }
+${R}[${FIT}="3"] .bottom-bar :is(${MAIN}) { padding-inline: 4px !important; }
+${R}[${FIT}="3"] .bottom-bar, ${R}[${FIT}="3"] .bottom-bar :is(.bottom-bar-call-controls, .buttons-bar) { gap: 4px !important; }
+${R}[${FIT}="3"] .bottom-bar button.leave-call${N} { width: var(--ta-h) !important; padding: 0 !important; }
+${R}[${FIT}="3"] .bottom-bar button.leave-call${N} .button-vue__text { display: none !important; }
 `
 
 /** CSS string literal for a translated label */
@@ -94,6 +144,39 @@ function skin() {
 	root.style.setProperty('--talk-assistant-cam-off', css(t('talk_assistant', 'Turn my camera on')))
 }
 
+/**
+ * Labels only when the whole bar fits: the chat sidebar, the window, the label text (on/off) and
+ * Talk's own buttons all change the room. When one of them changes, try the levels from the
+ * roomiest down in one go (synchronous layout, nothing is painted in between).
+ */
+let fitKey = ''
+function fitBar() {
+	const leave = leaveButton()
+	const bar = leave?.closest<HTMLElement>('.bottom-bar')
+	const root = document.documentElement
+	if (!leave || !bar) {
+		return
+	}
+	const key = [Math.round(bar.clientWidth), document.documentElement.clientWidth, audioButton()?.getAttribute(LABEL), videoButton()?.getAttribute(LABEL), bar.querySelectorAll('button').length].join('|')
+	if (key === fitKey) {
+		return
+	}
+	fitKey = key
+	const overflows = () => {
+		const box = bar.getBoundingClientRect()
+		const first = bar.querySelector('button')?.getBoundingClientRect()
+		return bar.scrollWidth > bar.clientWidth + 1
+			|| leave.getBoundingClientRect().right > Math.min(box.right, document.documentElement.clientWidth) - 2
+			|| (first !== undefined && first.left < Math.max(box.left, 0) + 2)
+	}
+	for (let level = 0; level <= 3; level++) {
+		root.setAttribute(FIT, String(level))
+		if (!overflows()) {
+			break
+		}
+	}
+}
+
 /** Keep the state attribute in step with Talk's buttons (Talk re-renders them). */
 function trackState() {
 	const mark = (button: HTMLButtonElement | null, on: (b: HTMLElement) => boolean) => {
@@ -110,6 +193,7 @@ function trackState() {
 	window.setInterval(() => {
 		mark(audioButton(), micOn)
 		mark(videoButton(), camOn)
+		fitBar()
 	}, 400)
 }
 

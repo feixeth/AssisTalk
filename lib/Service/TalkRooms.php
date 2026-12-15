@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 namespace OCA\TalkAssistant\Service;
 
+use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
 use OCP\IUserManager;
 use Psr\Log\LoggerInterface;
@@ -83,6 +84,27 @@ class TalkRooms {
 		} catch (\Throwable $e) {
 			$this->logger->warning('talk_assistant: could not read Talk attendees', ['exception' => $e]);
 			return null;
+		}
+	}
+
+	/** Owner or moderator of the conversation (Talk attendee types 1, 2). */
+	public function isHost(int $roomId, string $uid): bool {
+		try {
+			$query = $this->db->getQueryBuilder();
+			$query->select('id')
+				->from('talk_attendees')
+				->where($query->expr()->eq('room_id', $query->createNamedParameter($roomId)))
+				->andWhere($query->expr()->eq('actor_type', $query->createNamedParameter('users')))
+				->andWhere($query->expr()->eq('actor_id', $query->createNamedParameter($uid)))
+				->andWhere($query->expr()->in('participant_type', $query->createNamedParameter([1, 2], IQueryBuilder::PARAM_INT_ARRAY)))
+				->setMaxResults(1);
+			$result = $query->executeQuery();
+			$found = $result->fetchOne() !== false;
+			$result->closeCursor();
+			return $found;
+		} catch (\Throwable $e) {
+			$this->logger->warning('talk_assistant: could not read Talk attendees', ['exception' => $e]);
+			return false;
 		}
 	}
 

@@ -93,6 +93,19 @@ Both were seen on a slow test run before the fix, never after (3/3 runs on Talk 
 - Talk's own "talking while muted" warning (`SpeakingWhileMutedWarner`, popover on the microphone button) only fires on a new start of speech after 3 s. It could not be triggered with Chrome's fake devices (Chrome refuses `--use-file-for-fake-audio-capture` files here), so our own level check carries the feature on Chromium/Firefox. Tested by giving our listener a synthetic voice.
 - A second `getUserMedia` of the same microphone with echo cancellation on works in Chrome while Talk's track is disabled (level measured); with echo cancellation off Chrome returned silence, so it stays on.
 
+## Where meeting links come from (0.6.0, read from Calendar 6.6/6.7 and Talk 22/25 source)
+
+- Calendar "Add Talk conversation", new public conversation: Talk `POST room` with `objectType: event`. Appointment bookings (`AppointmentBookedListener`) and meeting proposals (`ProposalService`) also use `IBroker` with `setMeetingDate()` / `event` rooms.
+- Calendar "Add Talk conversation", existing conversation: the picker lists group and public conversations **except** event rooms, and only writes the link into `LOCATION`. The room stays a plain one (`objectType ''`).
+- Talk "Schedule a meeting" (`POST room/{token}/meeting`): creates the event through `ICreateFromString` with the link in `LOCATION`; the room is not changed.
+- CalDAV clients: whatever the user pastes, usually in `LOCATION` or `DESCRIPTION`.
+
+All of them end up in `CalDavBackend`, which dispatches `OCP\Calendar\Events\CalendarObject*Event` (NC 32+; the same names in `OCA\DAV\Events` on NC 30-31). The listener matches them by name, parses the ICS with Sabre VObject and keeps public rooms of this server only. Checked on NC 35 and 32: CalDAV PUT, update, private event, recurring event, delete, re-scan, and Talk's "Schedule a meeting".
+
+## Call bar skin (0.6.0)
+
+Same markup in Talk 22 and 25: `.bottom-bar` > `.bottom-bar-call-controls` > `.buttons-bar` > `.local-audio-control-wrapper` / `.local-video-control-wrapper` (main button + `.audio-selector-button` / `.video-selector-button` chevron), round buttons, `.reaction`, and `.bottom-bar-options` > `button.leave-call`. `.bottom-bar` has `overflow: hidden`, so labels that do not fit are cut: `fitBar()` tries levels 0-3 (`data-talk-assistant-fit` on `<html>`) synchronously whenever the bar width, the viewport, the on/off state or the button count changes. Below ~430 px Talk itself moves extra buttons into its "…" menu.
+
 ## Why Plan B is dropped
 
 Calling `POST /room/{token}/participants/active` and `POST /guest/{token}/name` from the app did set the name, but
